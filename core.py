@@ -24,20 +24,30 @@ from validate import (
     validate_transactions,
 )
 
-# Giá USD / 1 triệu token (input, output) để ước tính chi phí mỗi lần chạy
-# (sonnet-5: giá khuyến mãi đến 31/08/2026, sau đó 3/15)
+# Giá USD / 1 triệu token (input, output) để ước tính chi phí mỗi lần chạy. Tra lại 23/12/2026:
+#   https://platform.claude.com/docs/en/about-claude/pricing · https://ai.google.dev/gemini-api/docs/pricing
 PRICES = {
+    "claude-opus-5-6": (4.0, 20.0),
+    "claude-sonnet-5-6": (2.0, 10.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
     "claude-sonnet-5": (2.0, 10.0),
     "claude-sonnet-4-6": (3.0, 15.0),
+    "claude-haiku-5-5": (0.10, 0.50),        # giá cho yêu cầu ≤ 100.000 token — một trang sổ chỉ ~10.000
     "claude-haiku-4-5": (1.0, 5.0),
-    "gemini-2.5-flash": (0.30, 2.50),
+    "gemini-3.8-flash": (1.50, 7.50),        # giá từ 01/01/2027 (trước đó khuyến mãi một nửa)
+    "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-3.1-flash-lite": (0.25, 1.50),
+    "gemini-2.5-flash": (0.30, 2.50),        # đã ngừng: Google trả lời bằng gemini-3.5-flash-lite, cùng giá
 }
+
+# Prompt cache của Claude: ghi = 1,25 lần giá vào; đọc = 10% giá vào, riêng Opus/Sonnet từ đời 5.5 là 5%
+CACHE_WRITE = 1.25
+CACHE_READ = {"claude-opus-5-6": 0.05, "claude-sonnet-5-6": 0.05, "claude-sonnet-5-5": 0.05}
 
 # Giá ƯỚC TÍNH mỗi trang (USD), lấy từ số ĐO THỰC TẾ ghi trong README — chỉ để báo
 # trước cho người dùng, không phải hoá đơn. Số thật vẫn tính từ token ở estimate_cost.
-# Cố ý KHÔNG có claude-sonnet-5: số 0,014 đo lúc còn giá khuyến mãi 2/10 (hết 31/08/2026,
-# sau đó 3/15 — xem PRICES), không đủ căn cứ để quy đổi nên để trống (ước tính = None).
+# Model nào CHƯA đo trên sổ thật bằng đường gọi hiện tại thì để trống (ước tính = None), đừng suy từ
+# bảng giá: số token mỗi trang khác nhau nhiều giữa các model.
 PAGE_USD = {
     "gemini-2.5-flash": 0.006,
     "gemini-3.1-flash-lite": 0.004,
@@ -60,6 +70,8 @@ def estimate_cost(model: str, usage: dict) -> float | None:
         return None
     return (
         usage.get("input_tokens", 0) * price[0]
+        + usage.get("cache_write_tokens", 0) * price[0] * CACHE_WRITE
+        + usage.get("cache_read_tokens", 0) * price[0] * CACHE_READ.get(model, 0.1)
         + usage.get("output_tokens", 0) * price[1]
     ) / 1e6
 
@@ -79,6 +91,11 @@ class ScanResult:
     source_name: str = ""
     skipped: list[str] = field(default_factory=list)
     pages: int = 0
+    # Trang KHÔNG đọc được / chưa đọc vì người dùng dừng. Người gọi PHẢI báo ra: thiếu trang mà im lặng thì
+    # file Excel trông vẫn bình thường trong khi mất hẳn giao dịch. Xem `extract.extract_transactions`.
+    failed: list[dict] = field(default_factory=list)
+    cancelled: list[int] = field(default_factory=list)
+    unit_files: list[int] = field(default_factory=list)
 
     @property
     def cost_usd(self) -> float | None:
@@ -135,6 +152,8 @@ class ScanResult:
             "source_name": self.source_name,
             "pages": self.pages,
             "skipped": self.skipped,
+            "failed": self.failed,
+            "cancelled": self.cancelled,
             "totals": self.totals,
             "verification": self.verification,
             "accounts": self.accounts,
@@ -148,6 +167,8 @@ def scan(
     use_cache: bool = True,
     banks: str | Sequence[str] | None = None,
     on_progress: ProgressFn | None = None,
+    workers: int | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> ScanResult:
     """Quét ảnh/PDF sổ ngân hàng → các sổ đã qua engine kiểm tra kép.
 
@@ -157,16 +178,20 @@ def scan(
     use_cache: True → cùng file + cùng thiết lập thì lấy kết quả cũ, $0.
     banks: ghi đè tên ngân hàng theo thứ tự sổ, cho trường hợp không có trang
         bìa nên model không tự đọc ra tên. Nhận list hoặc chuỗi "A,B".
-    on_progress: hàm nhận dict tiến độ từng trang.
+    on_progress: hàm nhận dict tiến độ từng trang (có thể được gọi từ nhiều luồng).
+    workers: số trang đọc cùng lúc, None = theo TSUCHO_SCAN_WORKERS.
+    should_stop: hàm trả True khi người dùng bấm Dừng; phần đã đọc xong vẫn được trả về.
 
-    Raise ExtractError khi không đọc được gì (message đã thân thiện).
+    Một trang hỏng không làm mất trang khác — xem `ScanResult.failed`. Chỉ raise ExtractError khi không
+    đọc được trang nào (message đã thân thiện).
     """
     if isinstance(files, (str, Path)):
         files = [files]
     paths = [Path(p) for p in files]
 
     raw = extract_transactions(
-        paths, rotate=rotate, use_cache=use_cache, on_progress=on_progress
+        paths, rotate=rotate, use_cache=use_cache, on_progress=on_progress,
+        workers=workers, should_stop=should_stop,
     )
 
     _emit(on_progress, "validate", "Đang kiểm tra chuỗi số dư...")
@@ -200,6 +225,9 @@ def scan(
         source_name=", ".join(p.name for p in paths),
         skipped=raw.get("skipped", []),
         pages=raw.get("pages", len(paths)),
+        failed=raw.get("failed", []),
+        cancelled=raw.get("cancelled", []),
+        unit_files=raw.get("unit_files", []),
     )
     _emit(on_progress, "done", "Xong", totals=result.totals)
     return result

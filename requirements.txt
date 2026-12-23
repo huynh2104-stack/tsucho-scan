@@ -1,7 +1,11 @@
-anthropic>=0.90.0
+anthropic>=1.8.0
 google-genai>=1.0.0
 # Kiểm chữ ký ID token của nút «Sign in with Google» (api/oauth.py); vốn đã có sẵn qua google-genai
 google-auth>=2.30.0
+# Hai gói đi kèm google-auth / httpx, ghim mức tối thiểu vì bản cũ có lỗ hổng (pip-audit 23/12/2026:
+# CVE-2026-119194..119197, PYSEC-2026-4320). `pip install -r` không tự nâng gói kéo theo nếu không ghi ở đây.
+pyasn1>=0.6.5
+certifi>=2026.10.18
 python-dotenv>=1.0.0
 openpyxl>=3.1.0
 pillow>=10.0.0

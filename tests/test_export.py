@@ -441,8 +441,8 @@ def test_per_sheet_cua_lan_quet_dung_dinh_nghia_chung():
 
     rows = [_tx(bal=1000, source_unit=0), _tx(out=100, bal=999, source_unit=0),          # NG
             _tx(bal=5000, source_unit=1), _tx(out=1, bal=4999, source_unit=1, status="fixed", reason="金額の列を入替")]
-    result = SimpleNamespace(to_dict=lambda: {"accounts": [_acc(rows)]})
-    data = jobs._payload(SimpleNamespace(sheet_ids=["a", "b"]), result)
+    result = SimpleNamespace(to_dict=lambda: {"accounts": [_acc(rows)]}, unit_files=[0, 1])
+    data = jobs._payload(SimpleNamespace(sheet_ids=["a", "b"]), result, ["a", "b"])
     por = {p["sheet_id"]: p for p in data["per_sheet"]}
     assert (por["a"]["rows"], por["a"]["need_check"], por["a"]["fixed"]) == (2, 1, 0)
     assert (por["b"]["rows"], por["b"]["need_check"], por["b"]["fixed"]) == (2, 0, 1)

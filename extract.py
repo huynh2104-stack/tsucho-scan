@@ -4,11 +4,15 @@ import base64
 import hashlib
 import io
 import json
+import logging
 import os
 import re
+import tempfile
 import threading
 import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import anthropic
@@ -18,7 +22,14 @@ from PIL import Image
 # Model mặc định. Đổi bằng EXTRACT_MODEL trong .env:
 #   gemini-*  → gọi Google Gemini API (cần GEMINI_API_KEY, có bậc miễn phí)
 #   claude-*  → gọi Anthropic API (cần ANTHROPIC_API_KEY)
-DEFAULT_MODEL = "gemini-2.5-flash"
+# (gemini-2.5-flash ngừng 01/12/2026: Google lặng lẽ chuyển yêu cầu sang gemini-3.5-flash-lite, model app CHƯA đo)
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
+# Model đã ngừng → model thực sự trả lời. Chỉ để cảnh báo trong nhật ký; không tự đổi cấu hình của người vận hành
+# (cache cũ gắn với tên model cũ vẫn dùng được, $0).
+RETIRED_MODELS = {
+    "gemini-2.5-flash": "gemini-3.5-flash-lite",
+    "gemini-2.5-pro": "gemini-3.8-flash",
+}
 PROMPT_PATH = Path(__file__).parent / "prompts" / "extract_prompt.txt"
 # Cache kết quả theo nội dung file: chạy lại cùng ảnh = không gọi API = $0
 CACHE_DIR = Path(__file__).parent / ".cache"
@@ -34,6 +45,44 @@ _sample_index: dict[str, dict] | None = None
 # Giới hạn dung lượng (API: ảnh ~5MB, PDF ~32MB)
 MAX_IMAGE_MB = 5
 MAX_PDF_MB = 32
+
+log = logging.getLogger("tsucho.extract")
+
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    """Số nguyên từ biến môi trường, kẹp trong [low, high]; gõ sai thì dùng mặc định."""
+    try:
+        return min(high, max(low, int(os.environ.get(name, default))))
+    except ValueError:
+        return default
+
+
+def _scan_workers() -> int:
+    """Số trang đọc cùng lúc trong MỘT lần quét. Bậc miễn phí hay bị 429 thì đặt TSUCHO_SCAN_WORKERS=1."""
+    return _env_int("TSUCHO_SCAN_WORKERS", 3, 1, 8)
+
+
+def _model_timeout_s() -> int:
+    """Chờ một trang tối đa bao lâu. Bình thường ~10 giây; không giới hạn thì Gemini treo là "đang quét" mãi mãi."""
+    return _env_int("TSUCHO_MODEL_TIMEOUT", 120, 10, 600)
+
+
+# Trần số lời gọi model đồng thời của CẢ máy chủ: nhiều người quét cùng lúc cũng không dồn quá mức vào API.
+# Tạo ở lần dùng đầu tiên, không phải lúc import: khi đó .env mới được nạp (xem _resolve_model).
+_model_slots: threading.BoundedSemaphore | None = None
+_slots_lock = threading.Lock()
+
+
+def _slots() -> threading.BoundedSemaphore:
+    global _model_slots
+    with _slots_lock:
+        if _model_slots is None:
+            _model_slots = threading.BoundedSemaphore(_env_int("TSUCHO_MAX_MODEL_CALLS", 6, 1, 32))
+        return _model_slots
+
+# Lỗi của DỊCH VỤ chứ không phải của trang đang đọc: trang sau chắc chắn hỏng y hệt nên ngừng gọi tiếp ngay,
+# thay vì bắt người dùng chờ từng trang thất bại.
+SERVICE_KINDS = frozenset({"auth", "credit", "quota_day", "rate_limit", "busy", "network"})
 
 
 class ExtractError(Exception):
@@ -63,6 +112,29 @@ class PageSkipped(ExtractError):
     thường bằng tiếng Anh — **không ghép vào message**, chỉ giữ để ghi log.
     """
 
+
+class ScanCancelled(ExtractError):
+    """Người dùng bấm Dừng trước khi đọc xong trang nào."""
+
+
+# Luồng đang đọc trang nào thì giữ ở đây hàm hỏi "người dùng đã bấm Dừng chưa". Để theo luồng thay vì thêm tham số:
+# hàm gọi model có chữ ký cố định (model, prompt, files, on_progress) mà test và make_seeds.py đang thay thế.
+_ctx = threading.local()
+
+
+def _check_stop() -> None:
+    stop = getattr(_ctx, "stop", None)
+    if stop is not None and stop():
+        raise ScanCancelled("Đã dừng quét.", kind="cancelled")
+
+
+def _wait(seconds: float) -> None:
+    """Chờ rồi thử lại, nhưng bấm Dừng thì thoát ngay chứ không ngồi hết 60 giây."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        _check_stop()
+        time.sleep(min(0.25, left))
+    _check_stop()
 
 
 def _emit(on_progress, stage: str, message: str, **extra) -> None:
@@ -179,12 +251,12 @@ def _parse_json(text: str) -> dict:
     end = text.rfind("}")
     if start == -1 or end == -1:
         raise ExtractError(
-            "Model không trả về JSON hợp lệ. Hãy thử lại hoặc dùng ảnh rõ nét hơn."
+            "Model không trả về JSON hợp lệ. Hãy thử lại hoặc dùng ảnh rõ nét hơn.", kind="bad_answer"
         )
     try:
         return json.loads(text[start : end + 1])
     except json.JSONDecodeError as e:
-        raise ExtractError(f"JSON trả về bị lỗi ({e}). Hãy thử lại.") from e
+        raise ExtractError(f"JSON trả về bị lỗi ({e}). Hãy thử lại.", kind="bad_answer") from e
 
 
 def _clean_extra(value) -> tuple[str | None, str | None]:
@@ -284,6 +356,48 @@ def parse_model_output(text: str) -> dict:
     return {"accounts": accounts}
 
 
+def _nullable(kind: str) -> dict:
+    return {"type": [kind, "null"]}
+
+
+def _closed(properties: dict, required: list[str]) -> dict:
+    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+
+
+# Cùng các trường với _GEMINI_SCHEMA nhưng viết theo luật của Claude: object phải đóng, không có `nullable`, và tối đa
+# 16 trường kiểu hợp (đang dùng 14). Mọi trường đều BẮT BUỘC (không có thì null): để tuỳ chọn thì model được phép
+# bỏ qua cả khi trên ảnh có chữ. `error` đứng SAU `accounts` vì model viết đúng theo thứ tự khai báo.
+_CLAUDE_ROW = {
+    "n": _nullable("string"), "d": _nullable("string"), "k": _nullable("string"), "m": _nullable("string"),
+    "x": _nullable("string"), "t": _nullable("string"),
+    "o": _nullable("integer"), "i": _nullable("integer"), "b": _nullable("integer"),
+    "L": {"type": "boolean"}, "note": _nullable("string"),
+}
+_CLAUDE_ACCOUNT = {
+    "bank": _nullable("string"), "store_no": _nullable("string"),
+    "account_no": _nullable("string"), "holder": _nullable("string"),
+    "rows": {"type": "array", "items": _closed(_CLAUDE_ROW, list(_CLAUDE_ROW))},
+}
+_CLAUDE_SCHEMA = _closed({
+    "accounts": {"type": "array", "items": _closed(_CLAUDE_ACCOUNT, list(_CLAUDE_ACCOUNT))},
+    "error": {"type": "string", "enum": ["not_bankbook", "unreadable"]},
+    "message": {"type": "string"},
+}, ["accounts"])
+
+
+def _claude_options(model: str) -> dict:
+    """Tham số riêng của từng đời model. Gửi sai là API trả 400, không phải chỉ chạy kém."""
+    config: dict = {"format": {"type": "json_schema", "schema": _CLAUDE_SCHEMA}}
+    if model.startswith("claude-haiku-4-5"):
+        return {"output_config": config}                      # đời này chưa có `effort`
+    if model == "claude-sonnet-5":
+        # Mặc định bật thinking → tắt để nhanh và không tốn token suy nghĩ (cách gọi đã đo trong README)
+        return {"output_config": config, "thinking": {"type": "disabled"}}
+    # Từ đời 5.5 không tắt thinking được nữa; chép chữ từ ảnh không cần nghĩ sâu nên để mức thấp
+    config["effort"] = os.environ.get("EXTRACT_EFFORT") or "low"
+    return {"output_config": config}
+
+
 def _call_claude(model: str, prompt: str, files: list[tuple[str, bytes]],
                  on_progress=None) -> tuple[str, dict]:
     """Gọi Anthropic API → (text trả lời, usage). files = [(media_type, bytes), ...]"""
@@ -296,19 +410,16 @@ def _call_claude(model: str, prompt: str, files: list[tuple[str, bytes]],
         }
         block_type = "document" if media_type == "application/pdf" else "image"
         blocks.append({"type": block_type, "source": source})
-    client = anthropic.Anthropic()
-
-    kwargs = {}
-    if model.startswith("claude-sonnet-5"):
-        # sonnet-5 mặc định bật thinking → tắt để nhanh và không tốn token suy nghĩ
-        kwargs["thinking"] = {"type": "disabled"}
+    # SDK tự thử lại khi quá tải / rớt mạng (tôn trọng retry-after), nên không cần vòng lặp chờ như bên Gemini
+    client = anthropic.Anthropic(timeout=_model_timeout_s(), max_retries=4)
 
     try:
         # Streaming để tránh timeout khi PDF nhiều trang / nhiều giao dịch
         with client.messages.stream(
             model=model,
             max_tokens=32000,
-            system=prompt,
+            # Prompt dài và giống hệt nhau ở mọi trang → cache: từ trang thứ hai chỉ trả 5–10% giá phần này
+            system=[{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}],
             messages=[
                 {
                     "role": "user",
@@ -317,27 +428,39 @@ def _call_claude(model: str, prompt: str, files: list[tuple[str, bytes]],
                     ],
                 }
             ],
-            **kwargs,
+            **_claude_options(model),
         ) as stream:
             response = stream.get_final_message()
-    except anthropic.AuthenticationError as e:
-        raise ExtractError("API key không hợp lệ. Kiểm tra lại file .env.") from e
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+        raise ExtractError("API key không hợp lệ. Kiểm tra lại file .env.", kind="auth") from e
     except anthropic.RateLimitError as e:
-        raise ExtractError("API đang bị giới hạn tốc độ. Chờ 1 phút rồi thử lại.") from e
+        raise ExtractError("API đang bị giới hạn tốc độ. Chờ 1 phút rồi thử lại.", kind="rate_limit") from e
     except anthropic.APIStatusError as e:
-        raise ExtractError(f"Lỗi API ({e.status_code}): {e.message}") from e
+        if "credit balance is too low" in str(e):
+            raise ExtractError(
+                "Tài khoản Anthropic đã hết tiền. Nạp thêm ở https://platform.claude.com rồi quét lại.", kind="credit"
+            ) from e
+        kind = "busy" if e.status_code >= 500 else "api"
+        raise ExtractError(f"Lỗi API ({e.status_code}): {e.message}", kind=kind) from e
     except anthropic.APIConnectionError as e:
-        raise ExtractError("Không kết nối được API. Kiểm tra mạng internet.") from e
+        raise ExtractError("Không kết nối được API. Kiểm tra mạng internet.", kind="network") from e
 
     if response.stop_reason == "max_tokens":
         raise ExtractError(
-            "Kết quả quá dài, bị cắt giữa chừng. Hãy chia PDF thành các phần nhỏ hơn."
+            "Kết quả quá dài, bị cắt giữa chừng. Hãy chia PDF thành các phần nhỏ hơn.", kind="too_long"
         )
+    if response.stop_reason == "refusal":
+        raise ExtractError("Model từ chối đọc trang này.", kind="api")
+    if response.stop_reason != "end_turn":           # vd. schema_enforcement_failed: gửi lại có thể được
+        raise ExtractError(f"Model dừng bất thường ({response.stop_reason}). Hãy thử lại.", kind="bad_answer")
 
     text = "".join(b.text for b in response.content if b.type == "text")
+    um = response.usage
     usage = {
-        "input_tokens": response.usage.input_tokens,
-        "output_tokens": response.usage.output_tokens,
+        "input_tokens": um.input_tokens,                 # KHÔNG gồm phần cache bên dưới
+        "output_tokens": um.output_tokens,
+        "cache_write_tokens": um.cache_creation_input_tokens or 0,
+        "cache_read_tokens": um.cache_read_input_tokens or 0,
     }
     return text, usage
 
@@ -396,6 +519,7 @@ def _call_gemini(model: str, prompt: str, files: list[tuple[str, bytes]],
                  on_progress=None) -> tuple[str, dict]:
     """Gọi Google Gemini API → (text trả lời, usage). files = [(media_type, bytes), ...]"""
     try:
+        import httpx                                  # đi kèm google-genai
         from google import genai
         from google.genai import errors as genai_errors
         from google.genai import types as genai_types
@@ -404,7 +528,10 @@ def _call_gemini(model: str, prompt: str, files: list[tuple[str, bytes]],
             "Chưa cài SDK Gemini. Chạy: python -m pip install google-genai"
         ) from e
 
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = genai.Client(
+        api_key=os.environ["GEMINI_API_KEY"],
+        http_options=genai_types.HttpOptions(timeout=_model_timeout_s() * 1000),   # SDK tính bằng mili giây
+    )
 
     config_kwargs = {}
     if model.startswith("gemini-2.5-flash"):
@@ -423,7 +550,9 @@ def _call_gemini(model: str, prompt: str, files: list[tuple[str, bytes]],
     # Bậc miễn phí giới hạn theo PHÚT (~10 req/phút) — PDF nhiều trang chắc chắn
     # chạm ngưỡng, nên chờ lâu dần thay vì bỏ cuộc sau 3 lần.
     backoff = [20, 30, 45, 60, 60]
-    for attempt in range(len(backoff) + 1):
+    net_backoff = [3, 10]            # rớt mạng / quá giờ: thử lại nhanh hơn, ít lần hơn
+    net_fail = attempt = 0
+    while True:
         try:
             response = client.models.generate_content(
                 model=model,
@@ -441,45 +570,80 @@ def _call_gemini(model: str, prompt: str, files: list[tuple[str, bytes]],
                 ),
             )
             break
+        except httpx.TransportError as e:            # rớt mạng, quá giờ (_model_timeout_s)...
+            if net_fail < len(net_backoff):
+                wait = net_backoff[net_fail]
+                net_fail += 1
+                _emit(on_progress, "retry", f"Mất kết nối, thử lại sau {wait} giây...", wait=wait, code="network")
+                _wait(wait)
+                continue
+            raise ExtractError(
+                "Không kết nối được tới Gemini. Kiểm tra mạng internet rồi quét lại.", kind="network"
+            ) from e
         except genai_errors.APIError as e:
             code = getattr(e, "code", None)
+            detail = f"{e} {getattr(e, 'details', '')}"
             if code in (401, 403):
                 raise ExtractError(
                     "GEMINI_API_KEY không hợp lệ. Lấy key miễn phí tại "
-                    "https://aistudio.google.com/apikey rồi điền vào .env."
+                    "https://aistudio.google.com/apikey rồi điền vào .env.", kind="auth"
+                ) from e
+            # Hai loại 429 mà CHỜ LÀ VÔ ÍCH: tài khoản trả trước hết tiền, và hết hạn mức của cả ngày.
+            if code in (402, 429) and re.search(r"credits? (?:are|is) depleted", detail, re.I):
+                raise ExtractError(
+                    "Tài khoản Gemini đã hết tiền trả trước. Nạp thêm ở https://aistudio.google.com rồi quét lại "
+                    "— các trang đã xong được giữ, không tốn thêm.", kind="credit"
+                ) from e
+            if code == 429 and "PerDay" in detail:
+                raise ExtractError(
+                    "Đã hết hạn mức gọi Gemini của hôm nay. Mai quét tiếp, hoặc bật trả phí ở "
+                    "https://aistudio.google.com — các trang đã xong được giữ.", kind="quota_day"
                 ) from e
             # Lỗi tạm thời (quá tải/giới hạn tốc độ) → chờ rồi tự thử lại
-            if code in (429, 500, 503) and attempt < len(backoff):
+            if code in (429, 500, 503, 504) and attempt < len(backoff):
                 wait = backoff[attempt]
+                # Google thường dặn sẵn cần chờ bao lâu ("retryDelay": "7s") — nghe theo, thêm 1 giây cho chắc
+                told = re.search(r"retryDelay['\"]?\s*:\s*['\"](\d+)", detail)
+                if told:
+                    wait = min(90, int(told.group(1)) + 1)
+                attempt += 1
                 _emit(
                     on_progress, "retry",
                     f"Gemini bận ({code}), chờ {wait} giây rồi thử lại...",
                     wait=wait, code=code,
                 )
-                time.sleep(wait)
+                _wait(wait)
                 continue
             if code == 429:
                 raise ExtractError(
                     "Gemini đang giới hạn tốc độ (bậc miễn phí có hạn mức theo phút/ngày). "
                     "Chờ vài phút rồi chạy lại — các trang đã xong đã lưu cache nên "
-                    "chạy lại không tốn thêm lượt gọi."
+                    "chạy lại không tốn thêm lượt gọi.", kind="rate_limit"
                 ) from e
-            raise ExtractError(f"Lỗi Gemini API ({code}): {getattr(e, 'message', e)}") from e
+            if code in (500, 503, 504):
+                raise ExtractError(
+                    "Gemini đang quá tải. Chờ vài phút rồi quét lại — các trang đã xong được giữ.", kind="busy"
+                ) from e
+            raise ExtractError(
+                f"Lỗi Gemini API ({code}): {getattr(e, 'message', e)}", kind="api"
+            ) from e
 
     finish = str(response.candidates[0].finish_reason) if response.candidates else ""
     if "MAX_TOKENS" in finish:
         raise ExtractError(
-            "Kết quả quá dài, bị cắt giữa chừng. Hãy chia PDF thành các phần nhỏ hơn."
+            "Kết quả quá dài, bị cắt giữa chừng. Hãy chia PDF thành các phần nhỏ hơn.", kind="too_long"
         )
 
     text = response.text or ""
     if not text:
-        raise ExtractError("Gemini không trả về nội dung. Hãy thử lại hoặc đổi model.")
+        raise ExtractError("Gemini không trả về nội dung. Hãy thử lại hoặc đổi model.", kind="bad_answer")
 
     um = response.usage_metadata
     usage = {
         "input_tokens": getattr(um, "prompt_token_count", 0) or 0,
-        "output_tokens": getattr(um, "candidates_token_count", 0) or 0,
+        # Token "suy nghĩ" nằm ở trường riêng nhưng tính tiền như token ra — bỏ sót là báo chi phí thấp hơn thật
+        "output_tokens": (getattr(um, "candidates_token_count", 0) or 0)
+        + (getattr(um, "thoughts_token_count", 0) or 0),
     }
     return text, usage
 
@@ -488,26 +652,65 @@ def _resolve_model() -> str:
     """Model đang cấu hình. Dùng chung cho quét thật và `cache_status` — hai nơi
     mà lệch nhau thì báo "có sẵn" nhưng quét vẫn tốn tiền."""
     load_dotenv()
-    return (
+    model = (
         os.environ.get("EXTRACT_MODEL")
         or os.environ.get("CLAUDE_MODEL")  # tên cũ, giữ để tương thích
         or DEFAULT_MODEL
     )
+    if model in RETIRED_MODELS and model not in _warned:
+        _warned.add(model)
+        log.warning("EXTRACT_MODEL=%s đã ngừng; nhà cung cấp đang trả lời bằng %s. Nên đổi sang %s.",
+                    model, RETIRED_MODELS[model], DEFAULT_MODEL)
+    return model
+
+
+_warned: set[str] = set()
+
+
+def _load_units(paths: list[Path], rotate: int) -> list[tuple[int, str, tuple | None, ExtractError | None]]:
+    """Mọi đơn vị cần đọc, theo thứ tự: (số thứ tự file, nhãn, đơn vị, lỗi).
+
+    File hỏng/quá lớn không làm đổ cả lượt: nó chiếm đúng một chỗ kèm lỗi của nó, các file khác đọc bình thường.
+    """
+    out = []
+    for f, path in enumerate(paths):
+        try:
+            out.extend((f, unit[0], unit, None) for unit in _prepare_units(path, rotate))
+        except ExtractError as e:
+            out.append((f, path.name, None, e))
+    return out
+
+
+@contextmanager
+def _model_slot():
+    """Xin một chỗ gọi model (trần chung của cả máy chủ). Đang xếp hàng mà bấm Dừng thì thôi luôn."""
+    slots = _slots()
+    while not slots.acquire(timeout=0.25):
+        _check_stop()
+    try:
+        yield
+    finally:
+        slots.release()
 
 
 def extract_transactions(file_paths, rotate: int = 0, use_cache: bool = True,
-                         on_progress=None) -> dict:
+                         on_progress=None, workers: int | None = None, should_stop=None) -> dict:
     """Trích xuất giao dịch bằng model cấu hình trong .env, trả về:
 
-    {"accounts": [...], "usage": {...}, "model": ..., "cached": bool,
-     "skipped": [...], "pages": int}
+    {"accounts": [...], "usage": {...}, "model": ..., "cached": bool, "skipped": [...], "pages": int,
+     "failed": [{"unit", "file", "label", "kind", "message", "reason", "info"}], "cancelled": [số thứ tự đơn vị],
+     "unit_files": [đơn vị thứ i thuộc file thứ mấy]}
 
-    file_paths: 1 đường dẫn hoặc danh sách nhiều trang của CÙNG các sổ —
-    gửi chung 1 lần gọi để chuỗi 繰越 nối liền giữa các trang.
+    file_paths: 1 đường dẫn hoặc danh sách nhiều trang của CÙNG các sổ.
     rotate: xoay ảnh N độ theo chiều kim đồng hồ trước khi gửi (90/180/270).
     use_cache: True → cùng file + cùng thiết lập thì lấy kết quả cũ, không tốn phí.
-    on_progress: hàm nhận dict tiến độ từng trang (xem _emit); None = im lặng.
-    Raise ExtractError với message thân thiện khi có vấn đề.
+    on_progress: hàm nhận dict tiến độ từng trang (xem _emit); None = im lặng. Có thể được gọi từ NHIỀU luồng.
+    workers: số trang đọc cùng lúc; None = theo TSUCHO_SCAN_WORKERS. Thứ tự kết quả luôn theo thứ tự file.
+    should_stop: hàm trả True khi người dùng bấm Dừng. Trang đang đọc dở vẫn đọc nốt (đã trả tiền), trang chưa
+        đọc thì bỏ, phần đã xong vẫn trả về.
+
+    MỘT trang hỏng không làm mất các trang khác: nó nằm trong `failed`, và người gọi PHẢI báo ra. Chỉ raise
+    ExtractError khi không đọc được trang nào (ScanCancelled nếu vì người dùng dừng).
     """
     if isinstance(file_paths, (str, Path)):
         file_paths = [file_paths]
@@ -517,11 +720,11 @@ def extract_transactions(file_paths, rotate: int = 0, use_cache: bool = True,
     if is_gemini and not os.environ.get("GEMINI_API_KEY"):
         raise ExtractError(
             "Chưa có GEMINI_API_KEY. Lấy key miễn phí tại "
-            "https://aistudio.google.com/apikey rồi điền vào .env."
+            "https://aistudio.google.com/apikey rồi điền vào .env.", kind="auth"
         )
     if not is_gemini and not os.environ.get("ANTHROPIC_API_KEY"):
         raise ExtractError(
-            "Chưa có ANTHROPIC_API_KEY. Hãy sao chép .env.example thành .env và điền key."
+            "Chưa có ANTHROPIC_API_KEY. Hãy sao chép .env.example thành .env và điền key.", kind="auth"
         )
 
     paths = [Path(p) for p in file_paths]
@@ -532,39 +735,106 @@ def extract_transactions(file_paths, rotate: int = 0, use_cache: bool = True,
     # Mỗi trang gọi riêng (cache theo trang) rồi nối sổ bằng chuỗi 残高 ở bước sau
     prompt = _load_system_prompt()
     caller = _call_gemini if is_gemini else _call_claude
-    units = [unit for path in paths for unit in _prepare_units(path, rotate)]
+    units = _load_units(paths, rotate)
+    total = len(units)
+
+    lock = threading.Lock()
+    usage_total = {"input_tokens": 0, "output_tokens": 0}
+    service_error: list[ExtractError] = []       # lỗi dịch vụ đầu tiên: các trang chưa đọc nhận luôn lỗi này
+    finished = [0]
+
+    def read_one(i: int) -> tuple[str, object]:
+        """Đọc đơn vị i → ("ok", kết quả) | ("skipped" | "failed", ExtractError) | ("cancelled", None)."""
+        _, label, unit, broken = units[i]
+
+        def call(*args):
+            _check_stop()                        # kể cả lượt thử lại vì JSON hỏng: đã bấm Dừng thì không trả tiền tiếp
+            with _model_slot():
+                # Phát NGAY TRƯỚC lời gọi: tầng web đếm sự kiện này để hoàn lại lượt chưa dùng (api/jobs.py)
+                _emit(on_progress, "call", label, index=i + 1)
+                text, usage = caller(*args)
+            with lock:
+                for k, v in usage.items():
+                    usage_total[k] = usage_total.get(k, 0) + v
+            return text, usage
+
+        if broken is not None:
+            return "failed", broken
+        if service_error:
+            return "failed", service_error[0]
+        _ctx.stop = should_stop
+        try:
+            _check_stop()
+            _emit(on_progress, "page", f"[{i + 1}/{total}] {label}", index=i + 1, total=total, label=label)
+            return "ok", _extract_single(unit, rotate, use_cache, model, prompt, call, on_progress)
+        except ScanCancelled:
+            return "cancelled", None
+        except PageSkipped as e:                 # bìa sổ / trang trắng / không phải sổ: bỏ qua, chạy tiếp
+            _emit(on_progress, "skip", f"bỏ qua: {e}", label=label, reason=str(e), index=i + 1)
+            return "skipped", e
+        except ExtractError as e:
+            if e.kind in SERVICE_KINDS:
+                with lock:
+                    service_error.append(e)
+            return "failed", e
+        except Exception as e:                   # lỗi ngoài dự tính cũng chỉ được làm hỏng đúng trang này
+            log.exception("Lỗi không mong đợi khi đọc %s", label)
+            return "failed", ExtractError(f"Lỗi không mong đợi khi đọc '{label}': {e}", kind="unexpected")
+        finally:
+            _ctx.stop = None
+
+    def run(i: int) -> tuple[str, object]:
+        status, value = read_one(i)
+        with lock:
+            finished[0] += 1
+            done = finished[0]
+        extra = {"code": value.kind} if isinstance(value, ExtractError) else {}
+        if status == "ok":
+            extra["cached"] = value["cached"]
+        _emit(on_progress, "page_done", units[i][1], index=i + 1, total=total, done=done, status=status, **extra)
+        return status, value
+
+    n_workers = min(workers or _scan_workers(), total)
+    if n_workers <= 1:
+        outcomes = [run(i) for i in range(total)]
+    else:
+        pool = ThreadPoolExecutor(n_workers, thread_name_prefix="scan-page")
+        try:
+            outcomes = list(pool.map(run, range(total)))
+        finally:
+            # Ctrl+C ở CLI: đừng đọc nốt (và trả tiền) những trang còn xếp hàng
+            pool.shutdown(wait=True, cancel_futures=True)
 
     accounts: list = []
-    usage_total = {"input_tokens": 0, "output_tokens": 0}
+    skipped, failed, cancelled = [], [], []
     all_cached = True
-    skipped = []
-    for i, unit in enumerate(units):
-        _emit(
-            on_progress, "page", f"[{i + 1}/{len(units)}] {unit[0]}",
-            index=i + 1, total=len(units), label=unit[0],
-        )
-        try:
-            single = _extract_single(
-                unit, rotate, use_cache, model, prompt, caller, on_progress
-            )
-        except PageSkipped as e:
-            if len(units) == 1:
-                raise
-            skipped.append(unit[0])   # bìa sổ / trang trắng: bỏ qua, chạy tiếp
-            _emit(on_progress, "skip", f"bỏ qua: {e}", label=unit[0], reason=str(e))
-            continue
-        for acc in single["accounts"]:
-            # Nhớ trang nguồn: thông tin trang bìa chỉ được lan sang TRANG KHÁC,
-            # không lan giữa 2 sổ nằm chung một ảnh (xem apply_cover_metadata)
-            acc["source_unit"] = i
-        accounts.extend(single["accounts"])
-        usage_total["input_tokens"] += single["usage"]["input_tokens"]
-        usage_total["output_tokens"] += single["usage"]["output_tokens"]
-        all_cached = all_cached and single["cached"]
+    for i, (status, value) in enumerate(outcomes):
+        if status == "ok":
+            for acc in value["accounts"]:
+                # Nhớ trang nguồn: thông tin trang bìa chỉ được lan sang TRANG KHÁC,
+                # không lan giữa 2 sổ nằm chung một ảnh (xem apply_cover_metadata)
+                acc["source_unit"] = i
+            accounts.extend(value["accounts"])
+            all_cached = all_cached and value["cached"]
+        elif status == "skipped":
+            skipped.append(units[i][1])
+        elif status == "cancelled":
+            cancelled.append(i)
+        else:
+            failed.append({
+                "unit": i, "file": units[i][0], "label": units[i][1], "kind": value.kind,
+                "message": str(value), "reason": value.reason, "info": value.info,
+            })
 
     if not accounts:
-        raise ExtractError(
-            "Không đọc được giao dịch nào. Đã bỏ qua: " + ", ".join(skipped)
+        # Không có gì để trả về. Ưu tiên báo lỗi thật; một trang duy nhất bị bỏ qua thì báo đúng lý do của nó.
+        first = next((v for st, v in outcomes if st == "failed"), None)
+        if first is None and cancelled:
+            first = ScanCancelled("Đã dừng quét.", kind="cancelled")
+        if first is None and total == 1:
+            first = outcomes[0][1]
+        raise first or ExtractError(
+            "Không đọc được giao dịch nào. Đã bỏ qua: " + ", ".join(skipped), kind="none_read"
         )
 
     return {
@@ -573,7 +843,10 @@ def extract_transactions(file_paths, rotate: int = 0, use_cache: bool = True,
         "usage": usage_total,
         "cached": all_cached,
         "skipped": skipped,
-        "pages": len(units),
+        "pages": total,
+        "failed": failed,
+        "cancelled": cancelled,
+        "unit_files": [u[0] for u in units],
     }
 
 
@@ -675,6 +948,53 @@ def cache_status(file_paths, rotate: int = 0, model: str | None = None) -> list[
     return out
 
 
+def _read_cache(cache_file: Path) -> dict | None:
+    """Kết quả đã lưu, hoặc None. File cụt (máy tắt đúng lúc đang ghi) coi như chưa có, để trang đó được đọc lại."""
+    try:
+        result = json.loads(cache_file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        log.warning("Bỏ file cache hỏng: %s", cache_file.name)
+        return None
+    result["cached"] = True
+    return result
+
+
+def _write_cache(cache_file: Path, result: dict) -> None:
+    """Ghi ra file tạm rồi đổi tên: người đọc cùng lúc không bao giờ thấy file viết dở."""
+    CACHE_DIR.mkdir(exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=CACHE_DIR, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(result, ensure_ascii=False))
+        os.replace(tmp, cache_file)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+# Khoá theo từng trang đang đọc: {khoá cache: [Lock, số luồng đang giữ/chờ]}
+_inflight: dict[str, list] = {}
+_inflight_lock = threading.Lock()
+
+
+@contextmanager
+def _only_one(key: str):
+    """Hai luồng cùng cần một trang giống hệt nhau thì luồng sau chờ rồi lấy cache, không trả tiền hai lần."""
+    with _inflight_lock:
+        entry = _inflight.setdefault(key, [threading.Lock(), 0])
+        entry[1] += 1
+    try:
+        with entry[0]:
+            yield
+    finally:
+        with _inflight_lock:
+            entry[1] -= 1
+            if not entry[1]:
+                _inflight.pop(key, None)
+
+
 def _extract_single(unit: tuple[str, str, bytes], rotate: int, use_cache: bool,
                     model: str, prompt: str, caller, on_progress=None,
                     sample: bool = True) -> dict:
@@ -690,24 +1010,30 @@ def _extract_single(unit: tuple[str, str, bytes], rotate: int, use_cache: bool,
         return result
     key = _cache_key(data, rotate, model, prompt)
     cache_file = CACHE_DIR / f"{key}.json"
-    if use_cache and cache_file.is_file():
-        result = json.loads(cache_file.read_text(encoding="utf-8"))
-        result["cached"] = True
-        return result
+    if not use_cache:
+        return _read_page(label, media_type, data, model, prompt, caller, on_progress, cache_file)
+    if (hit := _read_cache(cache_file)) is not None:
+        return hit
+    with _only_one(key):
+        if (hit := _read_cache(cache_file)) is not None:      # luồng khác vừa đọc xong đúng trang này
+            return hit
+        return _read_page(label, media_type, data, model, prompt, caller, on_progress, cache_file)
 
+
+def _read_page(label: str, media_type: str, data: bytes, model: str, prompt: str, caller, on_progress,
+               cache_file: Path) -> dict:
+    """Gọi model đọc một trang rồi lưu cache."""
     files = [(media_type, data)]
 
     # Model thỉnh thoảng trả JSON hỏng giữa chừng → tự thử lại 1 lần
-    last_error = None
-    for _ in range(2):
-        text, usage = caller(model, prompt, files, on_progress)
+    for attempt in range(2):
         try:
+            text, usage = caller(model, prompt, files, on_progress)
             result = parse_model_output(text)
             break
         except ExtractError as e:
-            last_error = e
-    else:
-        raise last_error
+            if e.kind != "bad_answer" or attempt:
+                raise
 
     # Model tự báo lỗi: ảnh mờ hoặc không phải sổ ngân hàng
     if "error" in result:
@@ -740,6 +1066,5 @@ def _extract_single(unit: tuple[str, str, bytes], rotate: int, use_cache: bool,
     result["cached"] = False
 
     # Lưu cache để lần chạy sau với cùng file không tốn phí
-    CACHE_DIR.mkdir(exist_ok=True)
-    cache_file.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    _write_cache(cache_file, result)
     return result

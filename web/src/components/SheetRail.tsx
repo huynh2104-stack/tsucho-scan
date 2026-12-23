@@ -17,9 +17,8 @@ import { useRef, useState } from "react";
 
 import { useT } from "@/lib/i18n";
 import { sheetImage, type PerSheet, type Sheet } from "@/lib/api";
+import type { ScanState } from "@/lib/scanrun";
 import { Check, CircleNotch, LinkBreak, Warning, WarningCircle } from "@/components/ui/icons";
-
-export type ScanState = "idle" | "wait" | "scanning" | "done" | "skipped" | "failed";
 
 /** Tâm ảnh thu nhỏ tính từ đầu mục (đệm 6px + nửa ảnh 60px): mắt xích treo đúng ngang đây. */
 const NODE_Y = 36;
@@ -138,8 +137,8 @@ export default function SheetRail({
               ? { label: proc === "queued" ? t.stQueued : proc === "rendering" ? t.stRendering : t.stAnalyzing, cls: "bg-rule2" }
               : st === "scanning"
                 ? { label: t.stScanning, cls: "bg-rule2" }
-                : st === "wait"
-                  ? { label: t.stWaiting, cls: "bg-rule2" }
+                : st === "wait" || st === "read"
+                  ? { label: st === "wait" ? t.stWaiting : t.stRead, cls: "bg-rule2" }
                   : st === "failed"
                     ? { label: t.stFailed, cls: "tag-shu" }
                     : st === "skipped"

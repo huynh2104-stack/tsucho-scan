@@ -73,7 +73,7 @@ def model(tmp_path, monkeypatch):
 
 def _jpeg(mau: int) -> bytes:
     buf = io.BytesIO()
-    Image.new("RGB", (40, 40), (mau, 200, 200)).save(buf, "JPEG")
+    Image.new("RGB", (40, 40), (mau, 200, 200)).save(buf, "JPEG", comment=str(mau))    # màu sát nhau nén ra CÙNG byte
     return buf.getvalue()
 
 

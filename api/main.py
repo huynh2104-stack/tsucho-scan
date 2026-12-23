@@ -832,6 +832,7 @@ def rename_book(ws_id: str, user: CurrentUser, body: dict = Body(...)) -> dict:
 def delete_ws(ws_id: str, user: CurrentUser) -> dict:
     """Xoá HẲN hồ sơ (ảnh lẫn kết quả). Chỉ chủ sở hữu; hồ sơ của người khác → 404."""
     ws = _ws(ws_id, user)
+    jobs.cancel_all(ws_id)
     workspace.delete(ws)
     return {"deleted": ws_id}
 
@@ -1346,6 +1347,17 @@ def _warm_words(ws_id: str, sheets: list) -> None:
         imgjobs.submit(rowanchors.warm, s.dir(ws_id) / "current.png", s.sha256, low=True)
 
 
+def _unmark_scanned(ws_id: str, ids: set[str]) -> None:
+    with workspace.locked(ws_id):
+        ws = workspace.load(ws_id)
+        if ws is None or not ids:
+            return                      # hồ sơ đã bị xoá trong lúc quét
+        for s in ws.sheets:
+            if s.id in ids:
+                s.scanned = False
+        ws.save()
+
+
 @app.post("/api/ws/{ws_id}/scan")
 def start_scan(ws_id: str, user: CurrentUser, request: Request, body: dict = Body(...)) -> dict:
     """Quét đúng những mặt sổ người dùng chọn, theo thứ tự họ đang thấy."""
@@ -1382,6 +1394,10 @@ def start_scan(ws_id: str, user: CurrentUser, request: Request, body: dict = Bod
             if rowanchors.local_ocr_enabled():
                 # Khoá nhớ đệm giống hệt route rowmap: (current.png, sha256). Xếp vào hàng nền một luồng.
                 job.after.append(lambda ws_id=ws.id, sheets=list(sheets): _warm_words(ws_id, sheets))
+            # Cờ "đã quét" đặt ngay bên dưới, TRƯỚC khi quét xong (người dùng chỉnh ảnh giữa chừng thì nó tự tắt).
+            # Mặt nào rốt cuộc không đọc được thì gỡ cờ, trừ mặt vốn đã quét từ trước: kết quả cũ vẫn khớp ảnh.
+            fresh = {s.id for s in sheets if not s.scanned}
+            job.on_unread = lambda ids, ws_id=ws.id: _unmark_scanned(ws_id, fresh.intersection(ids))
             jobs.start(job, use_cache=not no_cache)
         except BaseException:
             if giu:
@@ -1416,6 +1432,14 @@ def active_job(ws_id: str, user: CurrentUser) -> dict:
 @app.get("/api/jobs/{job_id}")
 def get_job(job_id: str, user: CurrentUser) -> dict:
     return jobs.to_json(_job(job_id, user))
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str, user: CurrentUser) -> dict:
+    """Dừng lần quét: mặt đang đọc thì đọc nốt, mặt chưa đọc thì thôi và được hoàn lượt."""
+    job = _job(job_id, user)
+    jobs.cancel(job)
+    return jobs.to_json(job)
 
 
 @app.get("/api/jobs/{job_id}/events")

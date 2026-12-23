@@ -106,7 +106,7 @@ def test_im_lang_thi_ping_roi_thoat_khi_job_chet(monkeypatch):
 
 def test_that_ra_job_chay_that_gui_du_su_kien(tmp_path, monkeypatch):
     """Chạy `_run` thật (scan giả) với hai người nghe — kết thúc bằng cờ đóng, cả hai nhận đủ."""
-    def scan_gia(paths, rotate=0, use_cache=True, on_progress=None):
+    def scan_gia(paths, rotate=0, use_cache=True, on_progress=None, **_):
         for i in range(3):
             on_progress({"stage": "page", "index": i + 1})
             time.sleep(0.02)
@@ -195,7 +195,7 @@ def test_route_jobs_active_nguoi_khac_404(client, sach_jobs):
 
 def test_luong_chet_bang_base_exception_khong_con_job_ma(sach_jobs, monkeypatch):
     """Luồng nền bị giết (ngoại lệ không phải Exception): job phải thành lỗi, người nghe thoát."""
-    def scan_chet(paths, rotate=0, use_cache=True, on_progress=None):
+    def scan_chet(paths, rotate=0, use_cache=True, on_progress=None, **_):
         raise SystemExit("bị giết")
 
     monkeypatch.setattr(jobs, "scan", scan_chet)

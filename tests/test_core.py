@@ -24,7 +24,7 @@ def _tx(date_raw, out=None, inc=None, balance=None, **kw):
 
 def _fake_extract(accounts, **overrides):
     """Trả về hàm thay cho extract_transactions, không gọi API."""
-    def _fn(file_paths, rotate=0, use_cache=True, on_progress=None):
+    def _fn(file_paths, rotate=0, use_cache=True, on_progress=None, **_):
         if on_progress:
             for i, p in enumerate(file_paths):
                 on_progress({"stage": "page", "message": str(p),

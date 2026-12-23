@@ -50,7 +50,8 @@ Dừng: bấm `Ctrl + C` ở từng cửa sổ.
 | Trang trắng, console báo `Failed to fetch` | Backend chưa chạy. Kiểm tra http://localhost:8000/api/health phải trả `{"ok":true}` |
 | `CORS policy` trong console | Frontend đang chạy ở cổng khác 3000 → sửa `allow_origins` trong `api/main.py` |
 | `Chưa có GEMINI_API_KEY` | Thiếu `.env` ở thư mục gốc (không phải trong `web/`) |
-| Quét mãi không xong | Bậc miễn phí Gemini = 20 request/ngày. Xem log ở cửa sổ 1 |
+| Báo「Dịch vụ đọc sổ đang tạm ngưng」 | Tài khoản Gemini hết tiền trả trước, hết hạn mức ngày, hoặc sai khoá. Lý do cụ thể: `GET /api/jobs/<id>` → `error` |
+| Báo「Dịch vụ đọc sổ đang quá tải」nhiều lần | Khoá bậc miễn phí: đặt `TSUCHO_SCAN_WORKERS=1` trong `.env` |
 | Đăng nhập báo「sai quá nhiều lần」 | Gõ sai 5 lần trong 15 phút là bị khoá tạm. Đợi 15 phút, hoặc lúc đang phát triển thì xoá bảng: `DELETE FROM login_fails;` trong `.data/app.db` |
 | Đổi cổng backend | Sửa `web/.env.local` → `NEXT_PUBLIC_API_URL`, rồi khởi động lại `npm run dev` |
 
@@ -74,6 +75,9 @@ Không đặt gì cả vẫn chạy được. Đặt trước lệnh `uvicorn`.
 
 | Biến | Tác dụng |
 |---|---|
+| `TSUCHO_SCAN_WORKERS=3` | Số trang đọc cùng lúc trong một lần quét (1–8). Khoá Gemini miễn phí hay báo bận thì đặt `1`. |
+| `TSUCHO_MAX_MODEL_CALLS=6` | Trần số lời gọi AI đồng thời của cả máy chủ, dù bao nhiêu người cùng quét. |
+| `TSUCHO_MODEL_TIMEOUT=120` | Chờ AI trả lời một trang tối đa bao nhiêu giây. |
 | `TSUCHO_DATA_DIR=<thư mục>` | Đổi nơi lưu ảnh, kết quả và CSDL tài khoản (mặc định `.data/` ở gốc repo). Dùng cho test tự động và khi thử máy chủ mới, để **không bao giờ ghi nhầm vào `.data` đang chứa sổ thật**. `pytest` và `tests/e2e/smoke.py` tự đặt biến này sang thư mục tạm. |
 | `TSUCHO_LOCAL_OCR=0` | Tắt OCR cục bộ (RapidOCR + Tesseract) dùng để khoanh đúng dòng trên ảnh. Dành cho máy chủ ít RAM: bản giống Render tốn đỉnh ~460 MB khi OCR chạy, tắt thì ~140 MB. Khung đỏ vẫn hiện nhưng chỉ là vị trí ước lượng. Số đo và cách đo lại: `docs/KE_HOACH_NANG_CAP_WEB.md` mục 9. |
 
@@ -113,13 +117,14 @@ khi thật sự cần.
 
 ## Kiểm tra tự động (chạy sau MỖI thay đổi, trước khi bàn giao)
 
-Bốn lệnh, cả bốn phải xanh. Không lệnh nào gọi Gemini và không lệnh nào đụng `.data`.
+Năm lệnh, cả năm phải xanh. Không lệnh nào gọi Gemini và không lệnh nào đụng `.data`.
 
 ```bash
 python -m pytest -q          # 1. test Python (chạy ở thư mục gốc repo)
 cd web && npm test           # 2. test logic TypeScript (Node chạy thẳng file .ts, không thêm thư viện)
 cd web && npm run build      # 3. kiểm tra kiểu + sinh web/out
 python tests/e2e/smoke.py    # 4. bấm thử app bằng trình duyệt thật, dùng sổ mẫu ($0)
+python tests/e2e/scan_flow.py  # 5. luồng quét với mô hình GIẢ ($0): song song, trang hỏng, dừng, rớt mạng, F5
 ```
 
 - **Lệnh 4 cần lệnh 3 trước**: nó thử đúng bản `web/out`. Nếu `web/out` cũ hơn mã nguồn thì nó **từ chối chạy** (thử bản cũ sẽ báo xanh giả); thêm `--build` để nó tự build trước.
@@ -166,6 +171,7 @@ tests/
   conftest.py            ép mọi test pytest chạy trên thư mục dữ liệu tạm
   test_*.py              pytest (không gọi API thật)
   e2e/smoke.py           bấm thử bằng trình duyệt thật (lệnh 4 ở trên)
+  e2e/scan_flow.py       luồng quét với mô hình giả (lệnh 5); máy chủ của nó: e2e/fake_model_app.py
 ```
 
 **Hướng dẫn sử dụng**: tự mở lần đầu mỗi người dùng đăng nhập; sau đó bấm nút

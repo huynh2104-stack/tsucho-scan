@@ -40,6 +40,7 @@ def main() -> int:
     # Đảm bảo in được tiếng Nhật/Việt trên console Windows
     try:
         sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
     except AttributeError:
         pass
 
@@ -98,6 +99,13 @@ def main() -> int:
             print(f"    - Tự sửa cột        : {n_fixed} (tô xanh trong Excel)")
             print(f"    - Dòng cần kiểm tra : {n_check} (tô vàng trong Excel)")
         print(f"  File kết quả: {path}")
+        if result.failed:
+            print(f"\n⚠ THIẾU {len(result.failed)} TRANG — file Excel KHÔNG có các trang này:", file=sys.stderr)
+            for f in result.failed:
+                print(f"    - {f['label']}: {f['message']}", file=sys.stderr)
+            print("  Chạy lại đúng lệnh vừa rồi để đọc nốt: trang đã xong lấy từ cache, không tốn thêm.",
+                  file=sys.stderr)
+            return 2
         return 0
     except PermissionError:
         print(

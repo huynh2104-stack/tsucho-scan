@@ -205,6 +205,16 @@ export type ScanPayload = {
   sheet_ids: string[];
 };
 
+/** Một mặt sổ không đọc được trong khi các mặt khác vẫn xong. */
+export type ScanFailure = {
+  sheet_id: string;
+  sheet: string;
+  code: string;
+  /** Câu dự phòng tiếng Việt cho mã lạ. */
+  message: string;
+  info?: { size_mb?: number; limit_mb?: number };
+};
+
 export type Job = {
   id: string;
   status: "pending" | "running" | "done" | "error";
@@ -216,15 +226,24 @@ export type Job = {
   /** Tên các mặt sổ (có ở GET /jobs/active). */
   names?: string[];
   created_at?: number;
+  /** null khi chưa xong, hỏng, hoặc bị dừng trước khi đọc được mặt nào. `sheet_ids` bên trong = các mặt ĐỌC ĐƯỢC. */
   result: ScanPayload | null;
+  failed?: ScanFailure[];
+  /** Người dùng đã dừng khi còn mặt chưa đọc. */
+  cancelled?: boolean;
+  /** Đã bấm Dừng, đang đọc nốt mặt dở. */
+  stopping?: boolean;
 };
 
 export type ScanEvent = {
   stage:
     | "start"
     | "page"
+    /** Xong một mặt (đọc được, bỏ qua, hỏng, hay chưa đọc vì đã dừng). Đến KHÔNG theo thứ tự vì đọc song song. */
+    | "page_done"
     | "skip"
     | "retry"
+    | "stopping"
     | "validate"
     | "done"
     | "finished"
@@ -239,6 +258,13 @@ export type ScanEvent = {
   info?: { size_mb?: number; limit_mb?: number; limit?: number; scope?: string };
   index?: number;
   total?: number;
+  /** page_done: số mặt đã xong tới lúc này. */
+  done?: number;
+  status?: "ok" | "skipped" | "failed" | "cancelled";
+  /** retry: máy chủ chờ bấy nhiêu giây rồi thử lại. */
+  wait?: number;
+  failed?: ScanFailure[];
+  cancelled?: boolean;
   label?: string;
   totals?: ScanPayload["totals"];
   cost_usd?: number | null;
@@ -710,6 +736,9 @@ export const activeJob = async (wsId: string) =>
 export const getJob = async (id: string) =>
   asJson<Job>(await fetch(`${API}/api/jobs/${id}`, CRED));
 
+/** Dừng lần quét: mặt đang đọc thì đọc nốt, mặt chưa đọc thì thôi và được hoàn lượt. */
+export const cancelJob = (id: string) => jsonPost<Job>(`/api/jobs/${id}/cancel`, {});
+
 /** Dựng danh sách sổ để xuất file, theo đúng thứ tự mặt sổ đang hiện.
  *
  * Gộp hai khối liền nhau cùng ngân hàng + cùng số tài khoản — nhờ vậy quét 2
@@ -787,31 +816,26 @@ export function saveBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Nối luồng tiến độ SSE. Trả về hàm đóng kết nối. */
+/** Mở luồng tiến độ SSE. Trả về hàm đóng. Kết nối đứt thì gọi `onDrop`; việc nối lại do `followScan` lo
+ *  (lib/scanrun.ts) — nó phải hỏi máy chủ xem lần quét còn chạy không đã. */
 export function listenEvents(
   id: string,
   onEvent: (e: ScanEvent) => void,
-  onClose?: () => void,
+  onDrop: () => void,
 ): () => void {
   // withCredentials: SSE cũng phải mang cookie phiên, không thì 401.
   const es = new EventSource(`${API}/api/jobs/${id}/events`, {
     withCredentials: true,
   });
   es.onmessage = (m) => {
+    let data: ScanEvent;
     try {
-      const data = JSON.parse(m.data) as ScanEvent;
-      if (data.stage !== "ping") onEvent(data);
-      if (data.stage === "finished" || data.stage === "error") {
-        es.close();
-        onClose?.();
-      }
+      data = JSON.parse(m.data) as ScanEvent;
     } catch {
-      /* bỏ qua gói hỏng, luồng vẫn chạy tiếp */
+      return; /* bỏ qua gói hỏng, luồng vẫn chạy tiếp */
     }
+    if (data.stage !== "ping") onEvent(data);
   };
-  es.onerror = () => {
-    es.close();
-    onClose?.();
-  };
+  es.onerror = onDrop;
   return () => es.close();
 }

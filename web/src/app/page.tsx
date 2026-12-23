@@ -29,6 +29,7 @@ import {
   getSheets,
   getWorkspace,
   listWorkspaces,
+  cancelJob,
   listenEvents,
   markNotDuplicate,
   renameBook,
@@ -49,7 +50,7 @@ import {
   type ResultStore,
   type RowBands,
   type ScanEstimate,
-  type ScanEvent,
+  type ScanFailure,
   type Tx,
   type Workspace,
 } from "@/lib/api";
@@ -97,10 +98,11 @@ import {
 import { useT } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { formatUsd, needsScanConfirm, overDemoQuota, scanHint } from "@/lib/scanplan";
+import { canRetry, followScan, nextProgress, nextStates, settleStates, untilOnline, type FollowEnd, type ScanProgress, type ScanStates } from "@/lib/scanrun";
 import { useTour } from "@/lib/tour";
 import DropZone, { BenchDrop } from "@/components/DropZone";
 import Tour from "@/components/Tour";
-import SheetRail, { Tick, type ScanState } from "@/components/SheetRail";
+import SheetRail, { Tick } from "@/components/SheetRail";
 import SheetViewer from "@/components/SheetViewer";
 import ReviewPane, {
   type EditFn,
@@ -128,7 +130,21 @@ type ErrInfo = {
   sheet?: string;
   info?: { size_mb?: number; limit_mb?: number; limit?: number; scope?: string };
   text: string;
+  /** Quét xong nhưng THIẾU vài mặt: các mặt hỏng + số mặt đã đọc được. */
+  failed?: ScanFailure[];
+  okCount?: number;
+  /** Các mặt nên mời quét lại ngay trên thanh lỗi. */
+  retry?: string[];
 } | null;
+
+/** Lỗi của dịch vụ đọc sổ chứ không phải của ảnh (cùng danh sách với SERVICE_KINDS ở extract.py). */
+const SERVICE_ERR = new Set(["auth", "credit", "quota_day", "rate_limit", "busy", "network"]);
+
+/** Thanh đỏ của một mã lỗi quét; mời quét lại nếu quét lại có ích. */
+const scanErr = (e: { code?: string; sheet?: string; info?: ScanFailure["info"]; text: string }, ids: string[]): NonNullable<ErrInfo> => ({
+  ...e,
+  retry: canRetry(e.code) ? ids : undefined,
+});
 
 /** Thanh đỏ tự tắt sau ngần này — đủ đọc một câu, không đọng lại cả buổi.
  *  Thông tin không mất: thẻ mặt sổ vẫn giữ huy hiệu「Không quét được」. */
@@ -165,8 +181,25 @@ export default function Workbench() {
    * nó gửi kèm chỉ là dự phòng cho mã lạ. Trước đây web hiện thẳng câu của
    * server nên chuyển sang tiếng Nhật/Anh vẫn thấy tiếng Việt.
    */
-  const errText = useCallback((e: NonNullable<ErrInfo>) => {
+  const errText = useCallback((e: NonNullable<ErrInfo>): string => {
     const name = e.sheet ?? "";
+    if (e.failed?.length) {
+      const one = (f: ScanFailure) => errText({ code: f.code, sheet: f.sheet, info: f.info, text: f.message });
+      const ok = t.scanPartOk(e.okCount ?? 0);
+      if (e.failed.length === 1) return `${ok} ${one(e.failed[0])}`;
+      const names = e.failed.slice(0, 4).map((f) => `「${f.sheet}」`).join(" ") + (e.failed.length > 4 ? " …" : "");
+      // Dịch vụ trục trặc thì mọi mặt hỏng cùng một lý do: nói ra. Lỗi riêng từng mặt thì nêu tên là đủ
+      // (câu của lỗi đó viết cho MỘT ảnh, ghép vào danh sách nhiều mặt nghe sai).
+      const service = e.failed.find((f) => SERVICE_ERR.has(f.code));
+      return `${ok} ${t.scanPartBad(e.failed.length, names)}${service ? ` ${one(service)}` : ""}`;
+    }
+    if (e.code === "credit" || e.code === "quota_day" || e.code === "auth") return t.errServiceDown;
+    if (e.code === "busy" || e.code === "rate_limit") return t.errServiceBusy;
+    if (e.code === "network") return t.errServiceNetwork;
+    if (e.code === "bad_answer" || e.code === "too_long" || e.code === "api" || e.code === "unexpected") return t.errPageFailed(name);
+    if (e.code === "none_read") return t.errNoneRead;
+    if (e.code === "scan_gone") return t.errScanGone;
+    if (e.code === "scan_lost") return t.errScanLost;
     if (e.code === "not_bankbook") return t.errNotBankbook(name);
     if (e.code === "unreadable") return t.errUnreadable(name);
     if (e.code === "no_rows") return t.errNoRows(name);
@@ -203,7 +236,7 @@ export default function Workbench() {
     future: ResultStore[];
   }>({ past: [], present: {}, future: [] });
   const store = hist.present;
-  const [states, setStates] = useState<Record<string, ScanState>>({});
+  const [states, setStates] = useState<ScanStates>({});
 
 
   /** Dòng đang chọn ở bảng kết quả — khung ảnh khoanh đúng dải của dòng này. */
@@ -241,7 +274,11 @@ export default function Workbench() {
   const [estimate, setEstimate] = useState<{ key: string; data: ScanEstimate } | null>(null);
   const scanningRef = useRef(false);                  // `scanning` mới nhất, cho hàm async đọc sau await
   scanningRef.current = scanning;
-  const [progress, setProgress] = useState<ScanEvent | null>(null);
+  const [progress, setProgress] = useState<ScanProgress | null>(null);
+  /** Lần quét đang chạy (để bấm Dừng); `stopping` = đã bấm, đang đọc nốt mặt dở. */
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [linkDown, setLinkDown] = useState(false);
   const [busy, setBusy] = useState(false);
   /* Nhập file: thẻ TẠM hiện ngay lúc thả (kèm % tải lên), và các mặt sổ của đợt nhập đang
      được máy xử lý nền (để vẽ "k/n trang"). */
@@ -293,7 +330,8 @@ export default function Workbench() {
      Không sợ mất thông tin: thẻ mặt sổ bên trái vẫn giữ huy hiệu「Không quét
      được」cho tới khi quét lại, nên quay lại sau vẫn biết mặt nào hỏng. */
   useEffect(() => {
-    if (!err) return;
+    // Còn mặt chưa đọc được thì KHÔNG tự tắt: thiếu trang mà bỏ lỡ câu này là file Excel thiếu giao dịch
+    if (!err || err.failed?.length) return;
     const id = setTimeout(() => setErr(null), ERR_MS);
     return () => clearTimeout(id);
   }, [err]);
@@ -665,7 +703,8 @@ export default function Workbench() {
         setScanning(true);
         setErr(null);
         setProgress(null);
-        setStates(Object.fromEntries(job.sheet_ids.map((id) => [id, "wait" as ScanState])));
+        setStates(Object.fromEntries(job.sheet_ids.map((id) => [id, "wait" as const])));
+        setStopping(!!job.stopping);
       })
       .catch(() => { /* không hỏi được thì thôi: chỉ mất việc theo dõi tiếp */ });
     return () => {
@@ -676,6 +715,9 @@ export default function Workbench() {
 
   /** Dòng gợi ý dưới nút quét, đã dịch sẵn (null = không có gì để nói). */
   const hintText = (() => {
+    if (scanning && linkDown) return t.scanLinkDown;
+    if (scanning && stopping) return t.scanStopping;
+    if (scanning && progress?.wait) return t.scanBusyWait(progress.wait);
     if (scanning || !estKey || !estimate || estimate.key !== estFull) return null;
     const est = estimate.data;
     const h = scanHint(est);
@@ -869,79 +911,97 @@ export default function Workbench() {
     // Một job chỉ được nghe MỘT lần (StrictMode chạy effect hai lần; người dùng có thể bấm quét ngay lúc đang nạp lại)
     if (followed.current === jobId) return false;
     followed.current = jobId;
-    stopSse.current = listenEvents(
-      jobId,
-      (e) => {
-        setProgress(e);
-        if (e.stage === "page" && e.index) {
-          const cur = ids[e.index - 1];
-          setStates((prev) => {
-            const next = { ...prev };
-            if (cur) next[cur] = "scanning";
-            const before = ids[e.index! - 2];
-            if (before && next[before] === "scanning") next[before] = "done";
-            return next;
-          });
-        }
-        if (e.stage === "skip") {
-          setStates((prev) => {
-            const k = Object.keys(prev).find((x) => prev[x] === "scanning");
-            return k ? { ...prev, [k]: "skipped" } : prev;
-          });
-        }
-        if (e.stage === "validate" || e.stage === "finished") {
-          setStates((prev) => {
-            const next = { ...prev };
-            for (const k of Object.keys(next)) {
-              if (next[k] === "scanning") next[k] = "done";
-            }
-            return next;
-          });
-        }
-        if (e.stage === "error") {
-          setErr({ code: e.code, sheet: e.sheet, info: e.info, text: e.message });
-          // Quét hỏng thì phải GỠ chữ "Đang quét" — trước đây nó nằm lại
-          // vĩnh viễn trên thẻ mặt sổ, người dùng tưởng máy vẫn đang chạy.
-          setStates((prev) => {
-            const next = { ...prev };
-            for (const k of Object.keys(next)) {
-              if (next[k] === "scanning" || next[k] === "wait") next[k] = "failed";
-            }
-            return next;
-          });
-        }
-      },
-      async () => {
+    setJobId(jobId);
+    setStopping(false);
+    setLinkDown(false);
+    stopSse.current = followScan({
+      open: (onEvent, onDrop) => listenEvents(jobId, onEvent, onDrop),
+      check: async () => {
         try {
-          const done = await getJob(jobId);
-          if (done.error) {
-            setErr({
-              code: done.error_code,
-              sheet: done.error_sheet,
-              info: done.error_info,
-              text: done.error,
-            });
-          }
-          // Nạp lại từ backend: kho đã được lưu theo TỪNG mặt sổ nên kết quả
-          // các mặt quét trước vẫn còn nguyên.
-          const w = await getWorkspace(wsId);
-          setWs(w);
-          // Chỉ những mặt VỪA QUÉT mới lấy bản mới; các mặt khác giữ nguyên
-          // bản người dùng đang sửa dở.
-          syncStore(w.results ?? {}, ids);
-          // Quét xong mà khung phải trống thì người dùng tưởng thất bại →
-          // tự mở mặt sổ đầu tiên vừa quét mà CÓ giao dịch
-          const first = ids.find((id) => w.results?.[id]?.blocks?.length);
-          if (first) setActive(first);
+          const j = await getJob(jobId);
+          return j.status === "done" || j.status === "error" ? "ended" : "running";
         } catch (e) {
-          setErr({ text: e instanceof Error ? e.message : String(e) });
+          // Máy chủ trả lời nhưng không biết lần quét này: vừa khởi động lại (danh sách nằm trong bộ nhớ)
+          if (e instanceof ApiError && e.status === 404) return "gone";
+          throw e;
         }
-        stopSse.current = null;
-        followed.current = null;
-        setScanning(false);
       },
-    );
+      onLink: (up) => setLinkDown(!up),
+      onEvent: (e) => {
+        setStates((prev) => nextStates(prev, ids, e));
+        setProgress((prev) => nextProgress(prev, e));
+        if (e.stage === "stopping") setStopping(true);
+        if (e.stage === "error") setErr(scanErr({ code: e.code, sheet: e.sheet, info: e.info, text: e.message }, ids));
+      },
+      onEnd: (how) => void finishScan(jobId, ids, wsId, how),
+    });
     return true;
+  };
+
+  /** Lần quét đã kết thúc (hoặc mất dấu): lấy kết quả về và nói rõ mặt nào CHƯA có. */
+  const finishScan = async (jobId: string, ids: string[], wsId: string, how: FollowEnd) => {
+    try {
+      let read: string[] = [];
+      if (how === "ended") {
+        const done = await untilOnline(() => getJob(jobId), (up) => setLinkDown(!up));
+        const failed = done.failed ?? [];
+        read = done.result?.sheet_ids ?? [];
+        if (done.error) {
+          setErr(scanErr({ code: done.error_code, sheet: done.error_sheet, info: done.error_info, text: done.error }, ids));
+        } else if (failed.length) {
+          const retry = failed.filter((f) => canRetry(f.code)).map((f) => f.sheet_id);
+          setErr({ text: "", failed, okCount: read.length, retry: retry.length ? retry : undefined });
+        }
+        if (done.cancelled) {
+          const bad = new Set(failed.map((f) => f.sheet_id));
+          const left = ids.filter((id) => !read.includes(id) && !bad.has(id));
+          setToast({
+            id: Date.now(),
+            text: t.scanStopped(read.length, left.length),
+            actions: left.length ? [{ label: t.scanResume(left.length), onClick: () => void requestScanLatest.current(left) }] : [],
+            ms: 12000,
+          });
+        }
+      } else {
+        setErr({ code: how === "gone" ? "scan_gone" : "scan_lost", text: "", retry: how === "gone" ? ids : undefined });
+        // Không biết mặt nào đã xong: gỡ «đang chờ / đang quét» để thẻ không kẹt
+        setStates((prev) => settleStates(prev, ids, []));
+      }
+      if (how !== "lost") {
+        // Nạp lại từ backend: kho đã được lưu theo TỪNG mặt sổ nên kết quả
+        // các mặt quét trước vẫn còn nguyên.
+        const w = await untilOnline(() => getWorkspace(wsId), (up) => setLinkDown(!up));
+        setWs(w);
+        // Chỉ những mặt VỪA ĐỌC ĐƯỢC mới lấy bản mới; các mặt khác (kể cả mặt quét
+        // hỏng) giữ nguyên bản người dùng đang sửa dở.
+        syncStore(w.results ?? {}, read);
+        setStates((prev) => settleStates(prev, ids, read));
+        // Quét xong mà khung phải trống thì người dùng tưởng thất bại →
+        // tự mở mặt sổ đầu tiên vừa quét mà CÓ giao dịch
+        const first = read.find((id) => w.results?.[id]?.blocks?.length);
+        if (first) setActive(first);
+      }
+    } catch (e) {
+      setStates((prev) => settleStates(prev, ids, []));
+      setErr(e instanceof TypeError ? { code: "scan_lost", text: "" } : { text: e instanceof Error ? e.message : String(e) });
+    }
+    stopSse.current = null;
+    followed.current = null;
+    setJobId(null);
+    setStopping(false);
+    setLinkDown(false);
+    setScanning(false);
+    window.dispatchEvent(new Event("tsucho:quota"));       // thanh dùng thử đếm lại số lượt còn
+  };
+
+  const stopScan = async () => {
+    if (!jobId || stopping) return;
+    setStopping(true);
+    try {
+      await cancelJob(jobId);
+    } catch {
+      setStopping(false);           // chưa gửi được: cho bấm lại
+    }
   };
 
   const runScan = async (ids: string[]) => {
@@ -952,7 +1012,8 @@ export default function Workbench() {
     setScanning(true);
     setErr(null);
     setProgress(null);
-    setStates(Object.fromEntries(ids.map((id) => [id, "wait" as ScanState])));
+    setEstimate(null);            // quét xong thì số «AI sẽ đọc N mặt · còn M» đã khác: chờ hỏi lại, đừng hiện số cũ
+    setStates(Object.fromEntries(ids.map((id) => [id, "wait" as const])));
 
     try {
       const job = await startScan(ws.id, ids);
@@ -1013,6 +1074,12 @@ export default function Workbench() {
       scanGate.current = false;
     }
   };
+
+  // Nút trong thông báo «Đã dừng» sống lâu hơn lần vẽ tạo ra nó: gọi bản MỚI NHẤT, không gọi closure cũ
+  const requestScanLatest = useRef(requestScan);
+  useEffect(() => {
+    requestScanLatest.current = requestScan;
+  });
 
   /** Đổi một dòng trong kho. Mọi hàm sửa đều đi qua đây nên Ctrl+Z bao hết. */
   const patchRows = (
@@ -1606,11 +1673,13 @@ export default function Workbench() {
                 </button>
               )}
             </div>
+            <div className="flex gap-1.5">
             <button
               data-tour="scan"
               onClick={() => void requestScan(tickedIds())}
-              disabled={scanning || ticked.size === 0}
-              className={`btn tnum w-full max-lg:min-h-10 ${scanDone ? "btn-quiet font-bold" : "btn-primary"}`}
+              /* Mặt còn đang tách trang / xoay nền chưa quét được: để nút sáng thì bấm vào im lặng không gì xảy ra */
+              disabled={scanning || !sheets.some((s) => ticked.has(s.id) && (s.status ?? "ready") === "ready")}
+              className={`btn tnum min-w-0 flex-1 max-lg:min-h-10 ${scanDone ? "btn-quiet font-bold" : "btn-primary"}`}
             >
               {scanning ? (
                 <CircleNotch size={16} className="animate-spin motion-reduce:animate-none" />
@@ -1618,11 +1687,24 @@ export default function Workbench() {
                 <Scan size={16} />
               )}
               {scanning
-                ? progress?.index
-                  ? `${progress.index}/${progress.total}`
+                ? progress?.total
+                  ? `${progress.done}/${progress.total}`
                   : t.scanning
                 : t.scanN(ticked.size)}
             </button>
+            {scanning && jobId && (
+              <button
+                data-testid="scan-stop"
+                onClick={() => void stopScan()}
+                disabled={stopping}
+                title={t.scanStopHint}
+                className="btn btn-quiet flex-none max-lg:min-h-10"
+              >
+                {/* Nhãn cố định: «停止しています…» dài gấp ba, ở cỡ chữ lớn nó đè mất số tiến độ. Câu đó nằm ở dòng gợi ý */}
+                {t.scanStop}
+              </button>
+            )}
+            </div>
             {/* Chỉ chiếm chỗ khi có gì để nói */}
             {hintText && (
               <p data-testid="scan-hint" aria-live="polite" className="mt-1.5 text-t12 leading-snug text-ink2 [overflow-wrap:anywhere]">
@@ -1945,8 +2027,8 @@ export default function Workbench() {
               }
               scanText={
                 scanning
-                  ? progress?.index
-                    ? t.scanningProgress(progress.index, progress.total ?? progress.index)
+                  ? progress?.total
+                    ? t.scanningProgress(progress.done, progress.total)
                     : t.scanning
                   : undefined
               }
@@ -1968,6 +2050,19 @@ export default function Workbench() {
         >
           {/* Dịch tại chỗ VẼ, không dịch lúc lưu → đổi ngôn ngữ là đổi ngay */}
           <span className="min-w-0 flex-1">{errText(err)}</span>
+          {err.retry && !scanning && (
+            <button
+              data-testid="scan-retry"
+              onClick={() => {
+                const ids = err.retry ?? [];
+                setErr(null);
+                void requestScan(ids);
+              }}
+              className="btn btn-quiet btn-sm -my-0.5 flex-none max-lg:min-h-10"
+            >
+              {t.scanRetryFailed(err.retry.length)}
+            </button>
+          )}
           <button
             onClick={() => setErr(null)}
             className="btn btn-ghost btn-sm btn-icon -my-0.5 flex-none !text-shu max-lg:min-h-10 max-lg:w-10"

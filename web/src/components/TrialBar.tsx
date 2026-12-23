@@ -30,9 +30,11 @@ export default function TrialBar() {
     void hoi();
     const onFocus = () => void hoi();
     window.addEventListener("focus", onFocus);
+    window.addEventListener("tsucho:quota", onFocus);      // vừa quét xong (page.tsx)
     return () => {
       con = false;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("tsucho:quota", onFocus);
     };
   }, [isTrial, uid]);
   if (!user || user.kind !== "trial") return null;

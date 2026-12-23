@@ -1053,7 +1053,7 @@ Lý do có giai đoạn này: mọi đối thủ bán hàng bằng 仕訳 (STREA
 - [x] 3.3 Từ điển sửa lỗi (xong 09/10/2026)
 - [x] 3.4 Cỡ chữ lớn (xong 10/10/2026)
 - [x] 3.5 Bảng mượt (xong 10/10/2026) — **hết giai đoạn 3**
-- [ ] 4.1 Quét song song
+- [x] 4.1 Quét song song (xong 23/12/2026; mặc định 3 luồng vì khoá nay là bậc trả phí)
 - [x] 4.2 F5 theo dõi tiếp (xong 12/11/2026)
 - [x] 4.3 Báo trước lượt/chi phí (xong 12/11/2026)
 - [ ] 4.4 Đọc lại một dòng
@@ -1070,6 +1070,17 @@ Lý do có giai đoạn này: mọi đối thủ bán hàng bằng 仕訳 (STREA
 - [ ] 7.x Vận hành
 
 ### Ghi chú khi làm
+
+**Đợt 3 — 23/12/2026 (Opus 5.6): quét song song và chắc hơn, vá lỗ hổng thư viện.** pytest **932** · `npm test` **275** · E2E `smoke.py` **28/28** · E2E mới `scan_flow.py` **8/8** · `npm audit` 6 → **0** · `pip-audit` 3 gói → **0**.
+- **4.1 Quét song song** (`extract.extract_transactions`, `workers`/`TSUCHO_SCAN_WORKERS`): mặc định **3**, khác kế hoạch (1) vì khoá Gemini nay là bậc trả phí. Trần chung cả máy chủ `TSUCHO_MAX_MODEL_CALLS` = 6. Thứ tự kết quả theo thứ tự file. 14 trang sổ thật có cache: 1 luồng và 4 luồng ra kết quả **giống hệt nhau**, khoá cache không đổi. Hai trang trùng byte chỉ gọi model một lần (`_only_one`). **Chưa đo tốc độ với Gemini thật** (mô hình giả 1,2 s/trang: 8 trang 4,9 s so với ≥ 9,6 s).
+- **Một trang hỏng không còn kéo đổ cả lượt** (trước đây trang 12/24 lỗi là mất cả 11 trang đã trả tiền): `ScanResult.failed/cancelled`, `Job.failed`; mặt hỏng giữ nguyên kết quả cũ và công soát cũ; thanh lỗi nêu tên mặt, KHÔNG tự tắt, có nút «Quét lại (N)».
+- **Nút «Dừng»** (`POST /api/jobs/:id/cancel`): mặt đang đọc thì đọc nốt, mặt chưa đọc được **hoàn lượt**; xoá hồ sơ đang quét cũng ngừng gọi model.
+- **Hoàn lượt đếm chính xác** bằng sự kiện nội bộ `call` (phát ngay trước mỗi lời gọi), thay cho phép đoán cũ. Nhà cung cấp từ chối (hết tiền, quá tải) cũng hoàn; rớt mạng thì không (yêu cầu có thể đã tính tiền).
+- **Lỗi dịch vụ có mã** (`extract.SERVICE_KINDS`): hết tiền trả trước và hết hạn mức ngày báo ngay (trước đây chờ 215 giây mỗi trang rồi báo sai nguyên nhân); chờ đúng số giây Google dặn; giới hạn 120 giây mỗi lời gọi (trước đây không có, Gemini treo là «đang quét» mãi).
+- **Mạng chớp** (`web/src/lib/scanrun.ts`, `followScan`/`untilOnline`): trước đây luồng sự kiện đứt một cái là giao diện tưởng quét xong. Nay hỏi máy chủ rồi nối lại.
+- **Chi phí báo đúng hơn**: tính cả token «suy nghĩ», cả lượt đọc hỏng phải thử lại, và không tính nhầm trang lấy từ cache.
+- **Mặc định cũ `gemini-2.5-flash` đã ngừng 01/12/2026** → `gemini-3.1-flash-lite`. Đường gọi Claude viết lại theo API hiện hành (JSON có cấu trúc, `effort`, cache prompt), có test, **chưa gọi thật lần nào**.
+- **Bẫy**: `Image.new(màu 40)` và `màu 41` nén JPEG ra cùng byte, nên test «N trang khác nhau» phải thêm `comment=`. Kịch bản E2E dùng mô hình giả ở `tests/e2e/fake_model_app.py`, không có công tắc nào trong mã sản phẩm.
 
 **Đợt 2 — 15–16/11/2026 (Fable chủ dự án, thợ + kiểm duyệt Sonnet 5.5): tốc độ, cảm ứng, chuyển động, rê hai chiều.**
 - **5.6 Ảnh nhẹ** (`workspace.view_path`, route ảnh): trình duyệt nhận `view.jpg` q85 / `thumb.jpg` q80 sinh lười từ `current.png` / `thumb.png` (giữ nguyên số điểm ảnh; PNG vẫn là nguồn cho mọi thuật toán). Đo trên 2 sổ mẫu: 4,88 MB → 0,66 MB và 4,47 → 0,64 MB (−86%); thumb 96 → 13 KB. «Tươi» = mtime JPEG BẰNG mtime PNG (đẳng thức; mã hoá xong mà nguồn đã đổi thì bỏ, làm lại) — bản đầu so `>=` có thể giữ ảnh cũ vĩnh viễn sau một cuộc đua xoay/cắt (kiểm duyệt bắt được). `current.png`/`thumb.png` nay ghi nguyên tử. **Khác kế hoạch:** `Cache-Control: private, no-cache` + ETag/304 thay cho `immutable` — ảnh sổ ngân hàng trên máy dùng chung không được hiện ra mà không kiểm phiên; Starlette không tự trả 304 cho `FileResponse` nên route tự so `If-None-Match` (chịu cả ETag yếu `W/`).

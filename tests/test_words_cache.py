@@ -162,9 +162,9 @@ def job_gia(after):
 
 @pytest.fixture
 def quet_gia(monkeypatch):
-    ket_qua = SimpleNamespace(totals={}, cost_usd=0, cached=False)
+    ket_qua = SimpleNamespace(totals={}, cost_usd=0, cached=False, failed=[], cancelled=[], unit_files=[0])
     monkeypatch.setattr(jobs, "scan", lambda *a, **k: ket_qua)
-    monkeypatch.setattr(jobs, "_payload", lambda job, result: {})
+    monkeypatch.setattr(jobs, "_payload", lambda job, result, read: {})
     monkeypatch.setattr(jobs.results, "save_job", lambda *a, **k: None)
 
 
