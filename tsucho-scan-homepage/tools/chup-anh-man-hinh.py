@@ -178,7 +178,7 @@ def main() -> int:
 
     print("Cắt ảnh cho web…")
     # Ảnh màn hình đầy đủ: bản SÁNG hợp tông giấy của trang hơn bản tối
-    cat("nen-sang", (0, 0, 3840, 2400), "app-light", 2200, chat=80)
+    cat("nen-sang", (0, 0, 3840, 2400), "app-giay", 2200, chat=80)
     # Năm bước, độ phân giải gốc. 1–4 là 16:10; bước 05 lấy TRỌN hộp thoại
     # xuất file (dọc) — cắt bớt là mất chữ.
     cat("nen-sang", (0, 88, 1120, 788), "step-1-import")

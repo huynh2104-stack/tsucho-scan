@@ -28,7 +28,7 @@ export function ManHinh() {
       <figure className="khung-anh m-0">
         <div className="relative aspect-[16/10] overflow-hidden rounded-[4px] bg-paper-3">
           <Image
-            src="/shots/app-light.webp"
+            src="/shots/app-giay.webp"
             alt={a.shotAlt}
             width={2200}
             height={1375}

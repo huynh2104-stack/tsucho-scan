@@ -1267,6 +1267,7 @@ html:has(.sc-lb[open]) {
 }
 .v5 .sc-mark {
   position: absolute;
+  pointer-events: none; /* bấm trúng nhãn số vẫn phóng to ảnh */
   width: 30px;
   height: 30px;
   margin: -15px 0 0 -15px;

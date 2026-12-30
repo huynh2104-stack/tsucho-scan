@@ -324,7 +324,7 @@ function ScreenBlock() {
         <div className="sc-shot">
           <button type="button" className="sc-open" aria-label={c.zoom} onClick={() => lightbox.current?.showModal()}>
             <Image
-              src="/shots/app-light.webp"
+              src="/shots/app-giay.webp"
               alt={c.alt}
               width={2200}
               height={1375}
@@ -368,7 +368,7 @@ function ScreenBlock() {
           </button>
           <div className="sc-lb-pane">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/shots/app-light.webp" alt={c.alt} width={2200} height={1375} loading="lazy" />
+            <img src="/shots/app-giay.webp" alt={c.alt} width={2200} height={1375} loading="lazy" />
           </div>
         </dialog>
         <ol className="sc-legend">
