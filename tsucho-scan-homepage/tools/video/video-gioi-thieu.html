@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>通帳スキャン 紹介動画</title>
 <!--
-  VIDEO GIỚI THIỆU — nguồn dựng hình.
+  VIDEO GIỚI THIỆU — nguồn dựng hình (bản 2, 30/12/2026: theo giao diện giấy / mực / son).
 
   Trang này KHÔNG chạy như một trang web bình thường. Mọi chuyển động là hàm
   thuần của thời gian: gọi seek(t) là cả khung hình được vẽ lại đúng trạng
@@ -15,70 +15,64 @@
   Xem thử: mở file này bằng trình duyệt, thêm #12.5 vào cuối địa chỉ để
   nhảy tới giây 12.5, hoặc #play để chạy thử theo thời gian thật.
 
-  Ảnh màn hình lấy từ public/shots — ảnh thật của ứng dụng, tên pháp nhân đã
-  được che bằng tools/chup-anh-man-hinh.py. Phần nào là hình vẽ minh hoạ thì
-  có nhãn「イメージ」, phần nào là ảnh thật thì có nhãn「実際の画面」.
+  Ảnh trong canh/ là ảnh chụp ứng dụng thật chạy với sổ mẫu công khai; tên
+  người trong sổ đã tô kín TRƯỚC khi đưa vào ứng dụng. Cảnh 2 (nắn ảnh) là 31
+  nhịp chụp lúc kéo bốn góc thật. Phần nào là hình vẽ thì có nhãn「イメージ」,
+  phần nào là ảnh thật thì có nhãn「実際の画面」.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+JP:wght@500;700&family=Shippori+Antique&family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@500;700&display=block">
 <style>
 :root {
-  /* Cùng hệ màu với trang giới thiệu */
-  --desk: #203b50;
-  --desk-hi: #284a62;
-  --desk-lo: #182e40;
-  --paper: #f4f7f8;
-  --paper-2: #eaf0f3;
-  --rule: #c7d3db;
-  --rule-soft: #e0e7ec;
-  --sumi: #203647;
-  --sumi-2: #526675;
-  --shu: #bd392c;
-  --kin: #e0b84a;
-  --dim: rgba(244, 247, 248, 0.74);
-
-  /* Màu lấy từ ảnh chụp app thật, để hình minh hoạ khớp với màn hình thật */
-  --app-head: #244b47;
-  --app-ok: #1f8a66;
-  --app-out: #c0392b;
-  --app-in: #16936b;
-  --app-band: #f2e0df;
-  --app-cell: #c8efcf;
-  --app-sel: #2e9e74;
-  --app-canvas: #cfdbd9;
+  /* Cùng thế giới với trang giới thiệu và ứng dụng (DESIGN.md): giấy / mực / nâu biểu mẫu / son.
+     Son chỉ dùng cho con dấu, bước đang làm và nút; vàng và xanh lá chỉ dùng như trong file Excel. */
+  --ji: #eeeeea;
+  --card: #fcfcfa;
+  --card-2: #f5f5f1;
+  --bench: #dddcd4;
+  --rule: #cbcac2;
+  --sumi: #1c1d1f;
+  --sumi-2: #47484b;
+  --sumi-3: #616266;
+  --form: #8a6559;
+  --form-rule: #e2d8d1;
+  --form-line: #b99e93;
+  --head: #f4eee9;
+  --head-ink: #6d4a3e;
+  --band: #faf8f5;
+  --shu: #bf3a2b;
+  --out: #8e2f22;
   --warn-bg: #fff2cc;
-  --warn-ink: #7a5400;
-  --warn-edge: #e0bc66;
+  --warn-ink: #6b4a00;
+  --warn-edge: #dfba5c;
+  --ok-bg: #c6efce;
+  --ok-ink: #17532f;
+  --ok-edge: #8ccba0;
 
   --mincho: 'Shippori Mincho', serif;
   --gothic: 'Zen Kaku Gothic New', sans-serif;
+  --so: 'Noto Sans JP', 'Zen Kaku Gothic New', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --bong: 0 1px 0 rgba(28, 29, 31, 0.05), 0 26px 50px -26px rgba(60, 44, 36, 0.42);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--desk); }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ji); }
 body {
   font-family: var(--gothic);
   font-weight: 500;
-  color: var(--paper);
+  color: var(--sumi);
   -webkit-font-smoothing: antialiased;
   word-break: auto-phrase;
 }
-
-#stage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: radial-gradient(1500px 1000px at 26% 16%, var(--desk-hi), var(--desk) 55%, var(--desk-lo));
-}
+#stage { position: absolute; inset: 0; overflow: hidden; background: var(--ji); }
 /* Vạch kẻ 罫線 mờ của cuốn sổ, trôi rất chậm */
 #rules {
   position: absolute;
   left: 0; right: 0; top: -60px; height: 1260px;
-  background: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(244, 247, 248, 0.034) 59px 60px);
+  background: repeating-linear-gradient(to bottom, transparent 0 59px, rgba(138, 101, 89, 0.075) 59px 60px);
 }
-
 .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
 [data-in] { opacity: 0; }
 
@@ -92,34 +86,24 @@ body {
   justify-content: center;
   text-align: center;
 }
-.mincho { font-family: var(--mincho); font-feature-settings: "palt"; }
-
 .txt {
   position: absolute;
-  left: 130px; top: 150px; bottom: 110px;
+  left: 130px; top: 150px; bottom: 130px;
   width: 610px;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
-.kicker {
-  font-family: var(--mono);
-  font-weight: 600;
-  font-size: 25px;
-  letter-spacing: 0.22em;
-  color: var(--kin);
-}
 .title {
   font-family: var(--mincho);
   font-weight: 800;
-  font-size: 70px;
+  font-size: 72px;
   line-height: 1.28;
   letter-spacing: 0.03em;
   font-feature-settings: "palt";
-  margin-top: 18px;
 }
 .body { font-size: 38px; line-height: 1.62; margin-top: 34px; }
-.sub { font-size: 29px; line-height: 1.62; margin-top: 26px; color: var(--dim); }
+.sub { font-size: 30px; line-height: 1.62; margin-top: 28px; color: var(--sumi-2); }
 
 .vis {
   position: absolute;
@@ -130,85 +114,76 @@ body {
   justify-content: center;
 }
 
-/* ── Khung cửa sổ trình duyệt bọc ảnh thật ─────────────── */
-.win-wrap { position: relative; }
-.win {
+/* ── Ảnh chụp app: tờ giấy đặt trên bàn, nhãn nằm dưới mép ─── */
+.shot { position: relative; }
+.shot-in {
   position: relative;
-  border-radius: 16px;
   overflow: hidden;
-  background: #fff;
-  box-shadow: 0 50px 90px -40px rgba(4, 14, 24, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  background: var(--bench);
+  box-shadow: var(--bong), 0 0 0 1px var(--rule);
 }
-.win-bar {
-  height: 42px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 18px;
-  background: #edf2f3;
-  border-bottom: 1px solid #d6dfe2;
-}
-.win-bar i { width: 13px; height: 13px; border-radius: 50%; background: #cdd6da; }
-.tag {
-  margin-left: auto;
-  font-size: 18px;
+.shot-in img { display: block; position: absolute; left: 0; top: 0; }
+.nhan {
+  position: absolute;
+  right: 0; top: calc(100% + 13px);
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--sumi-2);
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  padding: 3px 14px;
+  color: var(--sumi-3);
 }
-.win-body { position: relative; overflow: hidden; background: var(--app-canvas); }
-.win-body img { display: block; }
 
-/* ── Thẻ bảng minh hoạ (giống bảng trong app) ──────────── */
+/* ── Bảng minh hoạ, cùng nếp với bảng trong app ──────────── */
 .card {
   position: relative;
-  width: 1000px;
-  background: var(--paper);
-  color: var(--sumi);
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 50px 90px -40px rgba(4, 14, 24, 0.8);
+  width: 1010px;
+  background: var(--card);
+  border-radius: 4px;
+  box-shadow: var(--bong), 0 0 0 1px var(--rule);
 }
-.card-head { display: flex; align-items: center; gap: 16px; padding: 24px 30px 20px; }
-.card-head b { font-family: var(--mincho); font-weight: 800; font-size: 32px; }
-.card-head .tag { margin-left: auto; }
-/* Cột cố định: khi chữ trong ô đổi (đang gõ, hiện OK) bảng không được xê dịch */
-table.lg { width: 100%; border-collapse: collapse; font-size: 29px; table-layout: fixed; }
-.lg th:nth-child(1) { width: 215px; }
-.lg th:nth-child(2) { width: 175px; }
-.lg th:nth-child(3), .lg th:nth-child(4) { width: 165px; }
-.lg th:nth-child(5) { width: 185px; }
-.lg th:nth-child(6) { width: 95px; }
+.card-head { padding: 24px 30px 20px; font-family: var(--mincho); font-weight: 800; font-size: 34px; letter-spacing: 0.03em; }
+/* Cột cố định: khi chữ trong ô đổi (đang gõ, hiện dấu) bảng không được xê dịch */
+table.lg { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: var(--so); font-size: 29px; font-variant-numeric: tabular-nums; }
+.lg th:nth-child(1) { width: 58px; }
+.lg th:nth-child(2) { width: 202px; }
+.lg th:nth-child(3) { width: 178px; }
+.lg th:nth-child(4), .lg th:nth-child(5) { width: 156px; }
+.lg th:nth-child(6) { width: 164px; }
+.lg th:nth-child(7) { width: 96px; }
+.lg thead tr { border-top: 5px double var(--form); border-bottom: 1.5px solid var(--form); }
 .lg th {
-  background: var(--app-head);
-  color: #fff;
+  background: var(--head);
+  color: var(--head-ink);
+  font-family: var(--gothic);
   font-weight: 700;
   font-size: 22px;
   letter-spacing: 0.04em;
-  padding: 14px 18px;
+  padding: 12px 16px;
   text-align: left;
 }
 .lg td {
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--rule-soft);
-  background: #fff;
-  font-family: var(--mono);
+  height: 66px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--form-rule);
+  border-left: 1px solid var(--form-rule);
   font-weight: 500;
   white-space: nowrap;
 }
-.lg td.k { font-family: var(--gothic); font-weight: 500; }
+.lg td:first-child { border-left: 0; padding: 0; position: relative; }
+.lg td.k { font-family: var(--gothic); }
 .lg .r { text-align: right; }
 .lg .c { text-align: center; }
-.lg .out { color: var(--app-out); }
-.lg .in { color: var(--app-in); }
-.lg .bal { font-weight: 600; }
-.lg .dash { color: #b3c0c8; }
-.lg td.chk { font-size: 22px; font-weight: 600; color: var(--app-ok); }
-.lg tr.hl td { background: #e8f4ef; }
+.lg .out { color: var(--out); }
+.lg .bal { font-weight: 700; }
+.lg td.chk { padding: 0; }
+.lg td.chk svg { width: 34px; height: 34px; vertical-align: middle; }
+.lg tr.hl td { background: #efeadf; }
+/* Chuỗi số dư: mắt xích chạy dọc mép trái như trong app */
+.mx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.mx i { position: absolute; left: 50%; top: calc(-50% + 8px); width: 5px; height: calc(100% - 16px); margin-left: -2.5px; background: var(--form-line); transform-origin: 50% 0; }
+.mx b { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--card); border: 3px solid var(--form-line); }
+.mx b.day { background: var(--form); border-color: var(--form); }
+.mx b.sai { border-color: var(--shu); }
 
 .eq {
   position: relative;
@@ -217,73 +192,68 @@ table.lg { width: 100%; border-collapse: collapse; font-size: 29px; table-layout
   gap: 16px;
   height: 124px;
   padding: 0 30px;
-  border-top: 1px solid var(--rule);
-  background: var(--paper-2);
-  font-family: var(--mono);
-  font-weight: 600;
-  font-size: 40px;
+  border-top: 5px double var(--form);
+  border-radius: 0 0 4px 4px;
+  background: var(--band);
+  font-family: var(--so);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 42px;
   white-space: nowrap;
 }
-.eq .op { font-family: var(--gothic); font-weight: 700; color: var(--sumi-2); }
-.pill {
+.eq .op { font-family: var(--gothic); color: var(--sumi-3); }
+.kq {
   margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
   font-family: var(--gothic);
   font-weight: 700;
-  font-size: 27px;
-  color: #fff;
-  background: var(--app-ok);
-  border-radius: 999px;
-  padding: 8px 22px 8px 16px;
+  font-size: 28px;
+  border-radius: 3px;
+  padding: 8px 20px;
+  color: var(--ok-ink);
+  background: var(--ok-bg);
+  border: 1.5px solid var(--ok-edge);
 }
-.pill svg { width: 28px; height: 28px; }
-.pill.ng { background: var(--warn-bg); color: var(--warn-ink); border: 2px solid var(--warn-edge); padding-left: 22px; }
-
-.sum { display: flex; align-items: center; gap: 14px; font-family: var(--gothic); font-weight: 700; font-size: 34px; color: var(--app-ok); }
-.sum svg { width: 38px; height: 38px; }
-.sum.cho { color: var(--sumi-2); font-weight: 500; }
+.kq.ng { color: var(--warn-ink); background: var(--warn-bg); border-color: var(--warn-edge); }
+.sum { font-family: var(--mincho); font-weight: 800; font-size: 38px; letter-spacing: 0.03em; }
+.sum.cho { font-family: var(--gothic); font-weight: 500; font-size: 32px; color: var(--sumi-3); }
 
 /* Con dấu 検算済 — nằm gọn trong dải kết quả, không che số nào */
 .hanko {
   position: absolute;
-  right: 40px; bottom: 4px;
-  width: 116px; height: 116px;
+  right: 34px; bottom: 3px;
+  width: 118px; height: 118px;
   border-radius: 50%;
   border: 5px solid var(--shu);
-  box-shadow: inset 0 0 0 4px var(--paper-2), inset 0 0 0 6px var(--shu);
   display: grid;
   place-items: center;
   color: var(--shu);
-  font-family: var(--mincho);
-  font-weight: 800;
-  font-size: 30px;
+  font-family: 'Shippori Antique', var(--mincho);
+  font-size: 31px;
   opacity: 0;
 }
 
 /* ── Thanh bước ở trên cùng ─────────────────────────────── */
 #stepper {
   position: absolute;
-  top: 50px; left: 50%;
+  top: 46px; left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 16px;
   opacity: 0;
 }
-.st { display: flex; align-items: center; gap: 12px; font-size: 25px; font-weight: 700; white-space: nowrap; }
+.st { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; white-space: nowrap; }
 .st b {
   width: 42px; height: 42px;
-  border-radius: 50%;
+  border-radius: 3px;
   display: grid;
   place-items: center;
-  font-family: var(--mono);
-  font-size: 20px;
-  font-weight: 600;
-  border: 2px solid rgba(244, 247, 248, 0.5);
+  font-family: var(--so);
+  font-size: 23px;
+  font-weight: 700;
+  border: 2px solid var(--sumi-3);
 }
-.st-line { width: 46px; height: 2px; background: rgba(244, 247, 248, 0.22); }
+.st-line { width: 46px; height: 2px; background: var(--form-line); }
 
 #bug {
   position: absolute;
@@ -295,7 +265,6 @@ table.lg { width: 100%; border-collapse: collapse; font-size: 29px; table-layout
   font-weight: 800;
   font-size: 25px;
   letter-spacing: 0.06em;
-  color: rgba(244, 247, 248, 0.85);
   opacity: 0;
 }
 #bug svg { width: 34px; height: 34px; }
@@ -313,177 +282,127 @@ table.lg { width: 100%; border-collapse: collapse; font-size: 29px; table-layout
   grid-template-columns: 250px 220px 300px 300px 330px 250px 220px 300px;
   height: 64px;
   align-items: center;
-  border-bottom: 1px solid rgba(244, 247, 248, 0.05);
+  border-bottom: 1px solid rgba(138, 101, 89, 0.16);
   font-family: var(--mono);
   font-size: 30px;
-  color: rgba(244, 247, 248, 0.085);
+  color: rgba(28, 29, 31, 0.13);
 }
 #ledgerBg .row span:nth-child(2), #ledgerBg .row span:nth-child(7) { font-family: var(--gothic); }
 #ledgerBg .row span.r { text-align: right; padding-right: 40px; }
-/* Làm tối vùng giữa để câu hỏi không bị chữ nền chen vào */
-.hush { position: absolute; inset: 0; background: radial-gradient(1150px 430px at 50% 50%, rgba(29, 53, 72, 0.94), rgba(29, 53, 72, 0.6) 55%, transparent 82%); }
-.hook { font-family: var(--mincho); font-weight: 800; font-size: 94px; line-height: 1.34; letter-spacing: 0.05em; font-feature-settings: "palt"; }
-.hook-sub { margin-top: 48px; height: 60px; font-size: 40px; letter-spacing: 0.08em; color: var(--dim); }
-.caret { display: inline-block; width: 3px; height: 44px; background: var(--kin); margin-left: 8px; vertical-align: -7px; }
+/* Dịu vùng giữa để câu hỏi không bị chữ nền chen vào */
+.hush { position: absolute; inset: 0; background: radial-gradient(1200px 440px at 50% 50%, rgba(238, 238, 234, 0.98), rgba(238, 238, 234, 0.82) 55%, rgba(238, 238, 234, 0) 84%); }
+.hook { font-family: var(--mincho); font-weight: 800; font-size: 96px; line-height: 1.34; letter-spacing: 0.05em; font-feature-settings: "palt"; }
+.hook-sub { margin-top: 48px; height: 60px; font-size: 40px; letter-spacing: 0.08em; color: var(--sumi-2); }
+.caret { display: inline-block; width: 4px; height: 44px; background: var(--shu); margin-left: 8px; vertical-align: -7px; }
 
 /* ── S1 tên sản phẩm ───────────────────────────────────── */
 .mark-big { width: 150px; height: 150px; position: relative; }
 .mark-big svg { width: 100%; height: 100%; display: block; }
-.ring {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 150px; height: 150px;
-  margin: -75px 0 0 -75px;
-  border-radius: 34px;
-  border: 3px solid var(--shu);
-  opacity: 0;
-}
-.name-big { font-family: var(--mincho); font-weight: 800; font-size: 132px; letter-spacing: 0.08em; margin-top: 40px; font-feature-settings: "palt"; }
+.ring { position: absolute; inset: 0; border-radius: 14px; border: 3px solid var(--shu); opacity: 0; }
+.name-big { font-family: var(--mincho); font-weight: 800; font-size: 134px; letter-spacing: 0.08em; margin-top: 40px; font-feature-settings: "palt"; }
 .tagline { font-family: var(--mincho); font-weight: 600; font-size: 56px; margin-top: 20px; letter-spacing: 0.05em; }
-.chips { display: flex; gap: 22px; margin-top: 70px; }
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 30px;
-  padding: 14px 30px 14px 24px;
-  border: 1.5px solid rgba(244, 247, 248, 0.3);
-  border-radius: 999px;
-  background: rgba(244, 247, 248, 0.05);
-}
-.chip svg { width: 32px; height: 32px; }
+/* Ba ô như một hàng của biểu mẫu, ngăn bằng vạch kẻ */
+.ba-o { display: flex; margin-top: 72px; border-top: 5px double var(--form); border-bottom: 1.5px solid var(--form); }
+.ba-o div { font-size: 31px; font-weight: 700; padding: 20px 44px; border-left: 1px solid var(--form-line); }
+.ba-o div:first-child { border-left: 0; }
 
-/* ── S2 tài liệu bay vào ô thả ─────────────────────────── */
+/* ── S2 tài liệu bay vào ───────────────────────────────── */
+.cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .doc {
   position: absolute;
   left: 0; top: 0;
-  width: 118px; height: 148px;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 22px 34px -14px rgba(0, 0, 0, 0.55);
-  padding: 20px 16px;
+  width: 132px; height: 170px;
+  border-radius: 3px;
+  background: var(--card);
+  box-shadow: 0 26px 34px -16px rgba(60, 44, 36, 0.5), 0 0 0 1px var(--rule);
+  padding: 24px 18px;
   opacity: 0;
 }
-.doc i { display: block; height: 7px; border-radius: 4px; background: #dfe6e9; margin-bottom: 11px; }
+.doc i { display: block; height: 7px; background: var(--form-rule); margin-bottom: 12px; }
 .doc i:nth-child(2) { width: 70%; }
 .doc span {
   position: absolute;
-  left: 14px; bottom: 16px;
-  font-family: var(--mono);
-  font-weight: 600;
-  font-size: 21px;
+  left: 16px; bottom: 16px;
+  font-family: var(--so);
+  font-weight: 700;
+  font-size: 23px;
   color: #fff;
   background: var(--shu);
-  border-radius: 5px;
-  padding: 2px 9px;
+  border-radius: 2px;
+  padding: 0 10px;
 }
-.doc.jpg span { background: var(--app-sel); }
-.ripple { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 4px solid var(--app-sel); opacity: 0; }
-.glow { position: absolute; border: 4px solid var(--app-sel); border-radius: 14px; opacity: 0; box-shadow: 0 0 0 8px rgba(46, 158, 116, 0.22); }
+.doc.jpg span { background: var(--sumi); }
 
 /* ── S3 nắn ảnh ────────────────────────────────────────── */
-.warp { position: absolute; left: 0; top: 0; width: 1000px; height: 625px; transform-origin: 0 0; }
-.warp img { width: 1000px; height: 625px; }
-.tools { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
-.tool {
-  font-size: 28px;
-  font-weight: 700;
-  padding: 10px 22px;
-  border-radius: 10px;
-  background: rgba(244, 247, 248, 0.1);
-  border: 1.5px solid rgba(244, 247, 248, 0.28);
-}
+.cong-cu { display: flex; margin-top: 34px; border-top: 1.5px solid var(--form); border-bottom: 1.5px solid var(--form); align-self: flex-start; }
+.cong-cu span { font-size: 28px; font-weight: 700; padding: 11px 24px; border-left: 1px solid var(--form-line); }
+.cong-cu span:first-child { border-left: 0; padding-left: 4px; }
 
 /* ── S4 công thức ──────────────────────────────────────── */
-.formula {
-  margin-top: 34px;
-  padding: 24px 28px;
-  border-radius: 14px;
-  background: rgba(244, 247, 248, 0.08);
-  border: 1.5px solid rgba(244, 247, 248, 0.22);
-}
-.formula small { display: block; font-size: 23px; font-weight: 700; letter-spacing: 0.1em; color: var(--kin); }
-.formula div { margin-top: 10px; font-size: 33px; line-height: 1.55; font-weight: 700; }
-.scan {
-  position: absolute;
-  left: 0; right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, transparent, var(--app-sel) 20%, var(--app-sel) 80%, transparent);
-  box-shadow: 0 0 22px 6px rgba(46, 158, 116, 0.4);
-  opacity: 0;
-}
+.formula { margin-top: 38px; padding: 22px 4px 24px; border-top: 5px double var(--form); border-bottom: 1.5px solid var(--form); }
+.formula small { display: block; font-size: 25px; font-weight: 700; letter-spacing: 0.08em; color: var(--head-ink); }
+.formula div { margin-top: 8px; font-size: 35px; line-height: 1.55; font-weight: 700; }
+.scan { position: absolute; left: 0; right: 0; height: 4px; background: var(--shu); opacity: 0; }
 
 /* ── S5 phóng to ảnh thật ──────────────────────────────── */
-.top-txt { position: absolute; left: 130px; top: 128px; right: 130px; }
-.top-row { display: flex; align-items: baseline; gap: 36px; margin-top: 12px; }
-.top-row .title { margin-top: 0; font-size: 62px; }
+.top-row { position: absolute; left: 130px; top: 122px; right: 130px; display: flex; align-items: baseline; gap: 40px; }
+.top-row .title { font-size: 62px; }
 .top-row .body { margin-top: 0; font-size: 36px; }
-.zoom { position: absolute; left: 0; top: 0; width: 2200px; height: 1375px; transform-origin: 0 0; }
-.zoom img { position: absolute; left: 0; top: 0; width: 2200px; height: 1375px; }
-.zoom svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.zoom { position: absolute; left: 0; top: 0; width: 1376px; height: 860px; transform-origin: 0 0; }
+.zoom img { width: 1376px; height: 860px; }
+.zoom svg.ve { position: absolute; left: 0; top: 0; overflow: visible; }
 
-/* ── S6 sửa ô vàng ─────────────────────────────────────── */
-td.cell { position: relative; }
-.cursor { position: absolute; left: 0; top: 0; width: 44px; height: 44px; opacity: 0; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
+.cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; opacity: 0; filter: drop-shadow(0 4px 5px rgba(60, 44, 36, 0.35)); }
 
 /* ── S7 file Excel ─────────────────────────────────────── */
 .xl {
   position: absolute;
-  width: 640px;
+  width: 700px;
   background: #fff;
-  color: #1f2a30;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 40px 80px -30px rgba(4, 14, 24, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  border-radius: 4px;
+  box-shadow: 0 34px 60px -26px rgba(60, 44, 36, 0.6), 0 0 0 1px var(--rule);
   opacity: 0;
 }
-.xl-bar { display: flex; align-items: center; gap: 12px; height: 50px; padding: 0 18px; background: #217346; color: #fff; font-size: 22px; font-weight: 700; }
-.xl-bar svg { width: 28px; height: 28px; }
-.xl table { width: 100%; border-collapse: collapse; font-size: 19px; }
-.xl td, .xl th { border: 1px solid #dfe3e6; padding: 7px 10px; white-space: nowrap; }
-.xl th { background: #f3f4f1; color: #7a858c; font-weight: 500; font-size: 16px; text-align: center; }
-.xl td.n { background: #f3f4f1; color: #7a858c; text-align: center; font-size: 16px; width: 34px; }
-.xl td.m { font-family: var(--mono); font-weight: 500; text-align: right; }
-.xl td.hd { background: #eef0ea; font-weight: 700; }
-.xl td.ok { color: var(--app-ok); font-weight: 700; }
-.xl-tabs { display: flex; gap: 4px; padding: 6px 10px 0; background: #f3f4f1; border-top: 1px solid #dfe3e6; font-size: 17px; }
-.xl-tabs span { padding: 5px 14px; color: #7a858c; }
-.xl-tabs span.on { background: #fff; color: #1f2a30; font-weight: 700; border: 1px solid #dfe3e6; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.xl-bar { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 18px; background: var(--card-2); border-bottom: 1px solid var(--rule); border-radius: 4px 4px 0 0; font-size: 23px; font-weight: 700; }
+.xl-bar svg { width: 30px; height: 30px; }
+.xl-bar em { margin-left: auto; font-style: normal; font-size: 19px; color: var(--sumi-3); letter-spacing: 0.06em; }
+.xl table { width: 100%; border-collapse: collapse; font-size: 20px; font-family: var(--so); font-variant-numeric: tabular-nums; }
+.xl td, .xl th { border: 1px solid #dedcd5; padding: 6px 11px; white-space: nowrap; }
+.xl th, .xl td.n { background: var(--card-2); color: var(--sumi-3); font-weight: 500; font-size: 16px; text-align: center; }
+.xl td.n { width: 34px; padding: 6px 4px; }
+.xl td.m { text-align: right; }
+.xl td.hd { background: var(--shu); color: #fff; font-weight: 700; text-align: center; border-color: #d0695c; }
+.xl td.ok { background: var(--ok-bg); color: var(--ok-ink); font-weight: 700; }
+.xl td.o { text-align: center; color: var(--ok-ink); font-weight: 700; }
 
 /* ── S8, S9 ────────────────────────────────────────────── */
-.honest1 { font-family: var(--mincho); font-weight: 800; font-size: 96px; letter-spacing: 0.05em; font-feature-settings: "palt"; }
-.honest2 { position: relative; font-family: var(--mincho); font-weight: 600; font-size: 64px; letter-spacing: 0.05em; margin-top: 44px; font-feature-settings: "palt"; }
-.mark-line { position: relative; display: inline-block; }
-.mark-line::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: -12px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--kin);
-  transform-origin: 0 50%;
-  transform: scaleX(var(--m, 0));
-}
+#s8 { background: var(--sumi); color: var(--card); }
+.honest1 { font-family: var(--mincho); font-weight: 800; font-size: 100px; letter-spacing: 0.05em; font-feature-settings: "palt"; }
+.honest2 { position: relative; font-family: var(--mincho); font-weight: 600; font-size: 66px; letter-spacing: 0.05em; margin-top: 46px; font-feature-settings: "palt"; }
+/* Tô bút vàng lên đúng chỗ cần kiểm, như ô vàng trong bảng */
+.to { position: relative; display: inline-block; padding: 0 10px; }
+.to::before { content: ""; position: absolute; inset: 2px 0 0; background: var(--warn-bg); transform-origin: 0 50%; transform: scaleX(var(--m, 0)); }
+.to span { position: relative; }
 .lockup { display: flex; align-items: center; gap: 30px; }
-.lockup svg { width: 104px; height: 104px; }
-.lockup span { font-family: var(--mincho); font-weight: 800; font-size: 96px; letter-spacing: 0.08em; font-feature-settings: "palt"; }
-.cta1 { margin-top: 60px; font-size: 40px; color: var(--dim); letter-spacing: 0.04em; }
+.lockup svg { width: 108px; height: 108px; }
+.lockup span { font-family: var(--mincho); font-weight: 800; font-size: 100px; letter-spacing: 0.08em; font-feature-settings: "palt"; }
+.cta1 { margin-top: 60px; font-size: 40px; color: var(--sumi-2); letter-spacing: 0.04em; }
 .cta2 { margin-top: 22px; font-family: var(--mincho); font-weight: 600; font-size: 60px; letter-spacing: 0.04em; font-feature-settings: "palt"; }
 .url {
-  margin-top: 60px;
+  margin-top: 62px;
   display: inline-flex;
   align-items: center;
-  gap: 18px;
-  padding: 18px 36px 18px 40px;
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--desk);
+  gap: 22px;
+  padding: 20px 38px 20px 42px;
+  border-radius: 4px;
+  background: var(--shu);
+  color: #fff;
   font-family: var(--mono);
   font-weight: 600;
-  font-size: 42px;
+  font-size: 48px;
   letter-spacing: 0.01em;
 }
-.url svg { width: 34px; height: 34px; }
+.url svg { width: 38px; height: 38px; }
 </style>
 </head>
 <body>
@@ -504,39 +423,30 @@ td.cell { position: relative; }
   <!-- S1 — tên sản phẩm -->
   <section class="scene" id="s1">
     <div class="center">
-      <div class="mark-big" id="markBig">
-        <div class="ring" id="ring"></div>
-        <svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#bd392c"/><g fill="#f4f7f8"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.45"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.45"/></g></svg>
-      </div>
+      <div class="mark-big" id="markBig"><div class="ring" id="ring"></div><svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="3" fill="#bf3a2b"/><g fill="#fcfcfa"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.5"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.5"/></g></svg></div>
       <div class="name-big" data-in="0.55" data-d="0.9">通帳スキャン</div>
       <div class="tagline" data-in="2.2" data-d="0.9">通帳の明細を、検算済みの表へ。</div>
-      <div class="chips">
-        <div class="chip" data-in="4.2"><svg viewBox="0 0 24 24" fill="none" stroke="#e0b84a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg>写真・PDFから読み取り</div>
-        <div class="chip" data-in="4.45"><svg viewBox="0 0 24 24" fill="none" stroke="#e0b84a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>残高チェーンで全行を検算</div>
-        <div class="chip" data-in="4.7"><svg viewBox="0 0 24 24" fill="none" stroke="#e0b84a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 15h17M9.5 4v16"/></svg>Excel／CSVに書き出し</div>
-      </div>
+      <div class="ba-o" data-in="4.2"><div>写真・PDFから読み取り</div><div>残高チェーンで全行を検算</div><div>Excel／CSVに書き出し</div></div>
     </div>
   </section>
 
   <!-- S2 — bước 1: đưa sổ vào -->
   <section class="scene" id="s2">
     <div class="txt">
-      <div class="kicker" data-in="0.2">STEP 1</div>
-      <div class="title" data-in="0.35">通帳を取り込む</div>
-      <div class="body" data-in="0.9">写真でもPDFでも、<br>ドロップするだけ。</div>
+      <div class="title" data-in="0.3">通帳を取り込む</div>
+      <div class="body" data-in="0.8">写真でもPDFでも、<br>ドロップするだけ。</div>
       <div class="sub" data-in="5.3">複数ページのPDFは、<br>1面ずつ自動で分かれます。</div>
     </div>
     <div class="vis">
-      <div class="win-wrap" data-in="0.3" data-fx="scale" data-d="0.8">
-        <div class="win" style="width:1000px">
-          <div class="win-bar"><i></i><i></i><i></i><span class="tag">実際の画面</span></div>
-          <div class="win-body" style="width:1000px;height:625px">
-            <img id="img1" src="../../public/shots/step-1-import.webp" style="width:1000px;height:625px;transform-origin:30% 30%">
-            <div class="glow" id="glow1" style="left:12px;top:382px;width:458px;height:137px"></div>
+      <div class="shot" data-in="0.3" data-fx="scale" data-d="0.8">
+        <div class="shot-in" style="width:1010px;height:800px">
+          <div class="cam" id="cam2" style="width:778px;height:640px">
+            <img src="canh/nhap-0.webp" style="width:778px;height:640px">
+            <img id="n1" src="canh/nhap-1.webp" style="width:778px;height:640px">
+            <img id="n2" src="canh/nhap-2.webp" style="width:778px;height:640px">
           </div>
         </div>
-        <div class="ripple" id="rip1"></div>
-        <div class="ripple" id="rip2"></div>
+        <span class="nhan">実際の画面</span>
         <div class="doc" id="doc1"><i></i><i></i><i></i><i></i><span>PDF</span></div>
         <div class="doc jpg" id="doc2"><i></i><i></i><i></i><i></i><span>JPG</span></div>
       </div>
@@ -546,25 +456,23 @@ td.cell { position: relative; }
   <!-- S3 — bước 2: nắn ảnh -->
   <section class="scene" id="s3">
     <div class="txt">
-      <div class="kicker" data-in="0.2">STEP 2</div>
-      <div class="title" data-in="0.35">写真を整える</div>
-      <div class="body" data-in="0.9">斜めに撮った写真も、<br>四隅を合わせてまっすぐに。</div>
-      <div class="tools">
-        <span class="tool" data-in="4.8" data-fx="pop" data-d="0.5">台形補正</span>
-        <span class="tool" data-in="5.0" data-fx="pop" data-d="0.5">切り抜き</span>
-        <span class="tool" data-in="5.2" data-fx="pop" data-d="0.5">回転</span>
-        <span class="tool" data-in="5.4" data-fx="pop" data-d="0.5">明るさ</span>
-      </div>
-      <div class="sub" data-in="6.1">まっすぐな写真ほど、<br>読み取りは正確です。</div>
+      <div class="title" data-in="0.3">写真を整える</div>
+      <div class="body" data-in="0.8">斜めに撮った写真も、<br>四隅を合わせてまっすぐに。</div>
+      <div class="cong-cu" data-in="5.2"><span>台形補正</span><span>切り抜き</span><span>回転</span><span>明るさ</span></div>
+      <div class="sub" data-in="5.9">まっすぐな写真ほど、<br>読み取りは正確です。</div>
     </div>
     <div class="vis">
-      <div class="win-wrap" data-in="0.3" data-fx="scale" data-d="0.8">
-        <div class="win" style="width:1000px">
-          <div class="win-bar"><i></i><i></i><i></i><span class="tag">実際の画面</span></div>
-          <div class="win-body" style="width:1000px;height:625px;background:#b9c6c5">
-            <div class="warp" id="warp"><img src="../../public/shots/step-2-straighten.webp"></div>
+      <div class="shot" data-in="0.3" data-fx="scale" data-d="0.8">
+        <div class="shot-in" style="width:992px;height:830px">
+          <div id="nan"></div>
+          <div id="nanSau" style="opacity:0">
+            <img src="canh/nan-sau.webp" style="width:992px;height:830px">
+            <div id="nanBan" style="position:absolute;left:0;top:50px;width:992px;height:780px;background:var(--bench)"></div>
           </div>
+          <img id="nanGoc" src="canh/nan-goc.webp" style="transform-origin:0 0;opacity:0">
         </div>
+        <span class="nhan">実際の画面</span>
+        <svg class="cursor" id="cur3" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-2.9 1.5-3.9-7.3-5 4.6z" fill="#1c1d1f" stroke="#fcfcfa" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </div>
     </div>
   </section>
@@ -572,8 +480,7 @@ td.cell { position: relative; }
   <!-- S4 — bước 3: đọc và kiểm tra chuỗi số dư -->
   <section class="scene" id="s4">
     <div class="txt">
-      <div class="kicker" data-in="0.2">STEP 3</div>
-      <div class="title" data-in="0.35">読み取って、<br>全行を検算</div>
+      <div class="title" data-in="0.3">読み取って、<br>全行を検算</div>
       <div class="formula" data-in="1.0">
         <small>残高チェーン</small>
         <div>前の残高 − お支払 ＋ お預り<br>＝ その行の残高</div>
@@ -582,75 +489,68 @@ td.cell { position: relative; }
     </div>
     <div class="vis">
       <div class="card" data-in="0.3" data-fx="scale" data-d="0.8">
-        <div class="card-head"><b>読み取り結果</b><span class="tag">イメージ</span></div>
+        <div class="card-head">読取り結果</div>
         <div style="position:relative">
-          <table class="lg" id="lg4">
-            <thead><tr><th>年月日</th><th>区分・摘要</th><th class="r">お支払</th><th class="r">お預り</th><th class="r">差引残高</th><th class="c">検算</th></tr></thead>
+          <table class="lg" id="lg4"><thead><tr><th></th><th>年月日</th><th>摘要</th><th class="r">お支払</th><th class="r">お預り</th><th class="r">差引残高</th><th class="c">検算</th></tr></thead>
             <tbody>
-              <tr><td>2025-03-21</td><td class="k">R</td><td class="r out">2,750</td><td class="r dash">–</td><td class="r bal">25,024</td><td class="c chk">―</td></tr>
-              <tr><td>2025-03-21</td><td class="k">R 手数料</td><td class="r out">1,100</td><td class="r dash">–</td><td class="r bal">23,924</td><td class="c chk"></td></tr>
-              <tr><td>2025-03-31</td><td class="k">L 振込2</td><td class="r dash">–</td><td class="r in">58,300</td><td class="r bal">82,224</td><td class="c chk"></td></tr>
-              <tr><td>2025-03-31</td><td class="k">K</td><td class="r dash">–</td><td class="r in">290,950</td><td class="r bal">373,174</td><td class="c chk"></td></tr>
-              <tr><td>2025-03-31</td><td class="k">Q</td><td class="r out">350,000</td><td class="r dash">–</td><td class="r bal">23,174</td><td class="c chk"></td></tr>
+              <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-18</td><td class="k">カード</td><td class="r out">50,000</td><td class="r"></td><td class="r bal">62,448</td><td class="c chk"></td></tr>
+              <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-18</td><td class="k">手数料</td><td class="r out">110</td><td class="r"></td><td class="r bal">62,338</td><td class="c chk"></td></tr>
+              <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-24</td><td class="k">カード</td><td class="r out">20,000</td><td class="r"></td><td class="r bal">42,338</td><td class="c chk"></td></tr>
+              <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-31</td><td class="k">電話</td><td class="r out">3,325</td><td class="r"></td><td class="r bal">39,013</td><td class="c chk"></td></tr>
+              <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-04-06</td><td class="k">振込</td><td class="r out"></td><td class="r">50,000</td><td class="r bal">89,013</td><td class="c chk"></td></tr>
             </tbody>
           </table>
           <div class="scan" id="scan4"></div>
         </div>
         <div class="eq" id="eq4"></div>
         <div class="hanko" id="hanko">検算済</div>
+        <span class="nhan">イメージ</span>
       </div>
     </div>
   </section>
 
   <!-- S5 — bước 4a: chọn dòng trên bảng, ảnh tô đúng dòng đó -->
   <section class="scene" id="s5">
-    <div class="top-txt">
-      <div class="kicker" data-in="0.2">STEP 4</div>
-      <div class="top-row">
-        <div class="title" data-in="0.35">写真と見比べる</div>
-        <div class="body" data-in="0.8">表の行を選ぶと、写真の同じ行に赤い帯がつきます。</div>
-      </div>
+    <div class="top-row">
+      <div class="title" data-in="0.3">写真と見比べる</div>
+      <div class="body" data-in="0.7">表の行を選ぶと、写真の同じ行に赤い帯がつきます。</div>
     </div>
-    <div class="win-wrap" data-in="0.2" data-fx="scale" data-d="0.8" style="position:absolute;left:130px;top:292px">
-      <div class="win" style="width:1660px">
-        <div class="win-bar"><i></i><i></i><i></i><span class="tag">実際の画面</span></div>
-        <div class="win-body" style="width:1660px;height:620px;background:#fbfdfd">
-          <div class="zoom" id="zoom5">
-            <img src="../../public/shots/app-giay.webp">
-            <svg width="2200" height="1375" viewBox="0 0 2200 1375">
-              <rect id="ringRow" x="1199" y="440" width="992" height="42" rx="8" fill="none" stroke="#bd392c" stroke-width="4" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-              <rect id="ringBand" x="440" y="519" width="622" height="33" rx="8" fill="none" stroke="#bd392c" stroke-width="4" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-              <path id="link5" d="M1064 536 C 1140 536, 1124 461, 1197 461" fill="none" stroke="#bd392c" stroke-width="4" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-              <circle id="dotA" cx="1064" cy="536" r="7" fill="#bd392c" opacity="0"/>
-              <circle id="dotB" cx="1197" cy="461" r="7" fill="#bd392c" opacity="0"/>
-            </svg>
-          </div>
+    <div class="shot" data-in="0.2" data-fx="scale" data-d="0.8" style="position:absolute;left:130px;top:236px">
+      <div class="shot-in" style="width:1660px;height:730px">
+        <div class="zoom" id="zoom5">
+          <img src="canh/so-0.webp">
+          <img id="so1" src="canh/so-1.webp" style="opacity:0">
+          <svg class="ve" width="1376" height="860" viewBox="0 0 1376 860" fill="none" stroke="#bf3a2b" stroke-width="3">
+            <rect id="ringBand" x="237" y="284" width="394" height="27.5" rx="2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+            <path id="link5" d="M632 298 C 652 298, 634 420, 644 460 S 640 584, 655 584" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+          </svg>
+          <svg class="cursor" id="cur5" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-2.9 1.5-3.9-7.3-5 4.6z" fill="#1c1d1f" stroke="#fcfcfa" stroke-width="1.6" stroke-linejoin="round"/></svg>
         </div>
       </div>
+      <span class="nhan">実際の画面</span>
     </div>
   </section>
 
   <!-- S6 — bước 4b: sửa ô vàng -->
   <section class="scene" id="s6">
     <div class="txt">
-      <div class="kicker" data-in="0.2">STEP 4</div>
-      <div class="title" data-in="0.35">黄色い箇所だけ<br>直す</div>
-      <div class="body" data-in="0.9">計算が合わない箇所は、<br>黄色で知らせます。</div>
-      <div class="sub" data-in="6.0">直すと、その場で<br>検算し直します。</div>
+      <div class="title" data-in="0.3">黄色い箇所だけ<br>直す</div>
+      <div class="body" data-in="0.8">計算が合わない箇所は、<br>黄色で知らせます。</div>
+      <div class="sub" data-in="5.8">直すと、その場で<br>検算し直します。</div>
     </div>
     <div class="vis">
       <div class="card" data-in="0.3" data-fx="scale" data-d="0.8" id="card6">
-        <div class="card-head"><b>読み取り結果</b><span class="tag">イメージ</span></div>
-        <table class="lg">
-          <thead><tr><th>年月日</th><th>区分・摘要</th><th class="r">お支払</th><th class="r">お預り</th><th class="r">差引残高</th><th class="c">検算</th></tr></thead>
+        <div class="card-head">読取り結果</div>
+        <table class="lg" id="lg6"><thead><tr><th></th><th>年月日</th><th>摘要</th><th class="r">お支払</th><th class="r">お預り</th><th class="r">差引残高</th><th class="c">検算</th></tr></thead>
           <tbody>
-            <tr><td>2025-03-31</td><td class="k">L 振込2</td><td class="r dash">–</td><td class="r in">58,300</td><td class="r bal">82,224</td><td class="c chk">OK</td></tr>
-            <tr><td>2025-03-31</td><td class="k">K</td><td class="r dash">–</td><td class="r in cell" id="cell6">209,950</td><td class="r bal">373,174</td><td class="c chk" id="chk6">NG</td></tr>
-            <tr><td>2025-03-31</td><td class="k">Q</td><td class="r out">350,000</td><td class="r dash">–</td><td class="r bal">23,174</td><td class="c chk">OK</td></tr>
+            <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-24</td><td class="k">カード</td><td class="r out">20,000</td><td class="r"></td><td class="r bal">42,338</td><td class="c chk"></td></tr>
+            <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-03-31</td><td class="k">電話</td><td class="r out" id="cell6">3,825</td><td class="r"></td><td class="r bal">39,013</td><td class="c chk"></td></tr>
+            <tr><td><span class="mx"><i></i><b></b></span></td><td>2021-04-06</td><td class="k">振込</td><td class="r out"></td><td class="r">50,000</td><td class="r bal">89,013</td><td class="c chk"></td></tr>
           </tbody>
         </table>
         <div class="eq" id="eq6"></div>
-        <svg class="cursor" id="cur6" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-2.9 1.5-3.9-7.3-5 4.6z" fill="#fff" stroke="#203647" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        <span class="nhan">イメージ</span>
+        <svg class="cursor" id="cur6" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-2.9 1.5-3.9-7.3-5 4.6z" fill="#1c1d1f" stroke="#fcfcfa" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </div>
     </div>
   </section>
@@ -658,32 +558,30 @@ td.cell { position: relative; }
   <!-- S7 — bước 5: xuất file -->
   <section class="scene" id="s7">
     <div class="txt">
-      <div class="kicker" data-in="0.2">STEP 5</div>
-      <div class="title" data-in="0.35">Excel／CSVに<br>書き出す</div>
-      <div class="body" data-in="0.9">検算の結果も、黄色の印も、<br>そのままファイルへ。</div>
+      <div class="title" data-in="0.3">Excel／CSVに<br>書き出す</div>
+      <div class="body" data-in="0.8">検算の結果も、黄色の印も、<br>そのままファイルへ。</div>
       <div class="sub" data-in="1.7">面ごとのシートにも、<br>1つの表にもまとめられます。</div>
     </div>
     <div class="vis" style="display:block">
-      <div data-in="0.3" data-fx="scale" data-d="0.8" style="position:absolute;left:350px;top:40px">
-        <span class="tag" style="position:absolute;left:0;top:-46px">実際の画面</span>
-        <!-- Cắt sát mép hộp thoại: ảnh gốc còn dính một mép giao diện phía sau -->
-        <div style="width:631px;height:760px;border-radius:12px;overflow:hidden;box-shadow:0 50px 90px -40px rgba(4,14,24,0.8)">
-          <img src="../../public/shots/step-5-export.webp" style="display:block;width:657px;height:783px;margin:-10px 0 0 -13px">
+      <div class="shot" data-in="0.3" data-fx="scale" data-d="0.8" style="position:absolute;left:50px;top:0">
+        <div class="shot-in" style="width:960px;height:800px;background:var(--card)">
+          <img id="xuat" src="canh/xuat.webp" style="width:960px;height:1059px;transform-origin:0 0">
         </div>
-        <div class="glow" id="glow7" style="left:424px;top:693px;width:190px;height:58px;border-color:#f4f7f8;box-shadow:0 0 0 8px rgba(244,247,248,0.25)"></div>
+        <span class="nhan">実際の画面</span>
+        <svg class="cursor" id="cur7" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-2.9 1.5-3.9-7.3-5 4.6z" fill="#1c1d1f" stroke="#fcfcfa" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </div>
-      <div class="xl" id="xl7" style="left:0;top:468px">
-        <div class="xl-bar"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3" fill="#fff"/><path d="M7.5 8l4.5 8M12 8l-4.5 8" stroke="#217346" stroke-width="2.2" stroke-linecap="round"/><path d="M14.5 9h4M14.5 12h4M14.5 15h4" stroke="#217346" stroke-width="1.6" stroke-linecap="round"/></svg>通帳明細.xlsx</div>
+      <div class="xl" id="xl7" style="left:-70px;top:404px">
+        <div class="xl-bar"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2" fill="#217346"/><path d="M7.5 8l4.5 8M12 8l-4.5 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M14.5 9h4M14.5 12h4M14.5 15h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>通帳明細.xlsx<em>イメージ</em></div>
         <table>
-          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
-          <tr><td class="n">1</td><td>銀行名</td><td colspan="4">〇〇銀行　普通預金</td></tr>
-          <tr><td class="n">2</td><td>検証</td><td colspan="4" class="ok" id="xlOk">残高チェーン検証済（全行一致）</td></tr>
-          <tr><td class="n">3</td><td class="hd">年月日</td><td class="hd">摘要</td><td class="hd">お支払金額</td><td class="hd">お預り金額</td><td class="hd">差引残高</td></tr>
-          <tr><td class="n">4</td><td class="m">2025/03/21</td><td>R 手数料</td><td class="m">1,100</td><td class="m"></td><td class="m">23,924</td></tr>
-          <tr><td class="n">5</td><td class="m">2025/03/31</td><td>L 振込2</td><td class="m"></td><td class="m">58,300</td><td class="m">82,224</td></tr>
-          <tr><td class="n">6</td><td class="m">2025/03/31</td><td>K</td><td class="m"></td><td class="m">290,950</td><td class="m">373,174</td></tr>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+          <tr><td class="n">1</td><td>銀行</td><td colspan="5">ゆうちょ銀行</td></tr>
+          <tr><td class="n">2</td><td>検証</td><td colspan="5" id="xlOk">残高チェーン検証済（全行一致）</td></tr>
+          <tr><td class="n">3</td><td class="hd">年月日</td><td class="hd">摘要</td><td class="hd">お支払</td><td class="hd">お預り</td><td class="hd">差引残高</td><td class="hd">残高チェック</td></tr>
+          <tr><td class="n">4</td><td>2021/03/18</td><td>手数料</td><td class="m">110</td><td></td><td class="m">62,338</td><td class="o">OK</td></tr>
+          <tr><td class="n">5</td><td>2021/03/24</td><td>カード</td><td class="m">20,000</td><td></td><td class="m">42,338</td><td class="o">OK</td></tr>
+          <tr><td class="n">6</td><td>2021/03/31</td><td>電話</td><td class="m">3,325</td><td></td><td class="m">39,013</td><td class="o">OK</td></tr>
+          <tr><td class="n">7</td><td>2021/04/06</td><td>振込</td><td></td><td class="m">50,000</td><td class="m">89,013</td><td class="o">OK</td></tr>
         </table>
-        <div class="xl-tabs"><span class="on">通帳①</span><span>通帳②</span></div>
       </div>
     </div>
   </section>
@@ -692,20 +590,17 @@ td.cell { position: relative; }
   <section class="scene" id="s8">
     <div class="center">
       <div class="honest1" data-in="0.3" data-d="0.9">100%とは言いません。</div>
-      <div class="honest2" data-in="2.9" data-d="0.9"><span class="mark-line" id="mark8">確かめるべき場所</span>を、正確に示します。</div>
+      <div class="honest2" data-in="2.9" data-d="0.9"><span class="to" id="to8"><span>確かめるべき場所</span></span>を、正確に示します。</div>
     </div>
   </section>
 
   <!-- S9 — mời dùng thử -->
   <section class="scene" id="s9">
     <div class="center">
-      <div class="lockup" data-in="0.2" data-d="0.9">
-        <svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#bd392c"/><g fill="#f4f7f8"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.45"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.45"/></g></svg>
-        <span>通帳スキャン</span>
-      </div>
+      <div class="lockup" data-in="0.2" data-d="0.9"><svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="3" fill="#bf3a2b"/><g fill="#fcfcfa"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.5"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.5"/></g></svg><span>通帳スキャン</span></div>
       <div class="cta1" data-in="0.9">ブラウザだけで使えます。インストールは不要です。</div>
       <div class="cta2" data-in="1.6">まずは見本の通帳で、無料でお試しください。</div>
-      <div class="url" data-in="2.4" data-fx="pop" data-d="0.6">tsucho-scan.vercel.app<svg viewBox="0 0 24 24" fill="none" stroke="#203b50" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <div class="url" data-in="2.4" data-fx="pop" data-d="0.6">tsucho-scan.com<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
     </div>
   </section>
 
@@ -717,10 +612,7 @@ td.cell { position: relative; }
     <div class="st"><b>4</b>直す</div><div class="st-line"></div>
     <div class="st"><b>5</b>書き出す</div>
   </div>
-  <div id="bug">
-    <svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="5" fill="#bd392c"/><g fill="#f4f7f8"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.45"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.45"/></g></svg>
-    通帳スキャン
-  </div>
+  <div id="bug"><svg viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" rx="3" fill="#bf3a2b"/><g fill="#fcfcfa"><rect x="7" y="8" width="18" height="2" rx="1" opacity="0.5"/><rect x="7" y="14" width="18" height="4" rx="1.4"/><rect x="7" y="22" width="18" height="2" rx="1" opacity="0.5"/></g></svg>通帳スキャン</div>
 </div>
 
 <script>
@@ -750,13 +642,13 @@ const FADE = 0.4
 const MOC = {
   s0: { go: 4.5, tocDo: 12 },                       // gõ chữ SAU câu hỏi, 12 ký tự/giây
   s1: { dau: 0.15 },                                // con dấu thương hiệu đóng xuống
-  s2: { bay: [2.3, 2.65] },                         // hai tài liệu rơi vào ô thả —「ドロップするだけ」
-  s3: { nan: 2.4 },                                 // nắn ảnh —「四隅を合わせれば」
+  s2: { bay: [2.3, 2.65], xuLy: 3.65, xong: 4.5, gan: 5.1 }, // hai tài liệu rơi vào —「ドロップするだけ」, lại gần danh sách —「複数ページも」
+  s3: { keo: [1.9, 3.7], bam: 3.95, nan: 4.1 },     // kéo bốn góc —「四隅を合わせれば」, phẳng ra —「まっすぐに」
   s4: { bat: [0, 4.5, 5.4, 6.3, 7.2], tong: 8.2, dau: 8.55 }, // phép tính —「前の残高から…」, dấu rơi vào chỗ nghỉ
-  s5: { zoom: 0.7, hang: 2.0, bang: 4.6, noi: 5.1 }, // chọn dòng —「選ぶと」, vòng trên ảnh —「赤い帯」
+  s5: { zoom: 0.5, hang: 2.1, bang: 4.5, noi: 5.0, gan: 6.3 }, // chọn dòng —「選ぶと」, khung trên ảnh —「赤い帯」, kính lúp —「見比べて」
   s6: { tro: 3.0, click: 4.0, go: 4.4, xong: 5.8 },  // sửa ô —「直せば、その場で…」
-  s7: { nut: 2.7, file: 3.5, soat: 5.0 },           // bấm xuất —「書き出し」, dòng 検証 —「検算の結果も」
-  s8: { gach: 3.4 },                                // gạch chân —「確かめるべき場所」
+  s7: { keo: 1.5, nut: 2.7, file: 3.6, soat: 5.0 },  // kéo xuống nút, bấm xuất —「書き出し」, dòng 検証 —「検算の結果も」
+  s8: { gach: 3.2 },                                // tô vàng —「確かめるべき場所」
 }
 
 /* HIỆU ỨNG ÂM THANH sinh từ chính các mốc trên, nên luôn khớp hình.
@@ -768,11 +660,12 @@ const HIEU_UNG = (() => {
   for (let i = 1; i <= chu0.length; i++) ds.push({ t: a('s0') + MOC.s0.go + i / MOC.s0.tocDo, loai: 'phim' })
   ds.push({ t: a('s1') + MOC.s1.dau + 0.2, loai: 'dau' })
   for (const b of MOC.s2.bay) ds.push({ t: a('s2') + b + 0.95, loai: 'roi' })
+  ds.push({ t: a('s3') + MOC.s3.bam, loai: 'bam' })
   MOC.s4.bat.slice(1).forEach((b, i) => ds.push({ t: a('s4') + b + 0.5, loai: 'ting', bac: i }))
   ds.push({ t: a('s4') + MOC.s4.dau + 0.12, loai: 'dau' })
   ds.push({ t: a('s5') + MOC.s5.hang, loai: 'bam' })
   ds.push({ t: a('s6') + MOC.s6.click, loai: 'bam' })
-  for (let k = 1; k <= 7; k++) ds.push({ t: a('s6') + MOC.s6.go + k * 0.12, loai: 'phim' })
+  for (let k = 1; k <= 5; k++) ds.push({ t: a('s6') + MOC.s6.go + k * 0.16, loai: 'phim' })
   ds.push({ t: a('s6') + MOC.s6.xong, loai: 'ting', bac: 4 })
   ds.push({ t: a('s7') + MOC.s7.nut + 0.45, loai: 'bam' })
   return ds
@@ -789,13 +682,20 @@ const E = {
 // Tiến độ 0→1 của một chuyển động bắt đầu ở giây a, dài d giây
 const P = (lt, a, d = 0.7, e = E.out) => e(clamp((lt - a) / d))
 const $ = (id) => document.getElementById(id)
-const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>'
-const CHECK_OK = CHECK.replace('#fff', '#1f8a66')
+// Dấu kiểm 朱 của người soát sổ
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#bf3a2b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5.5 10-12"/></svg>'
 // Trộn hai màu hex theo tỉ lệ t
 const mix = (a, b, t) => {
   const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
   const x = p(a), y = p(b)
   return `rgb(${x.map((v, i) => Math.round(lerp(v, y[i], t))).join(',')})`
+}
+// Con trỏ chuột: đi từ A tới B, nhún khi bấm, rồi mờ đi
+function conTro(el, lt, { di, d = 0.9, bam, het, tu, den, s = 1 }) {
+  const m = P(lt, di, d, E.inOut)
+  const nhun = lt > bam && lt < bam + 0.22 ? 0.84 : 1
+  el.style.opacity = clamp((lt - di + 0.1) / 0.25) * (1 - clamp((lt - het) / 0.3))
+  el.style.transform = `translate(${lerp(tu[0], den[0], m)}px,${lerp(tu[1], den[1], m)}px) scale(${nhun * s})`
 }
 
 /* ── Ma trận phối cảnh: kéo 4 góc một phần tử tới 4 điểm bất kỳ ── */
@@ -821,9 +721,9 @@ function basis(p) {
   const v = mulMV(adj(m), [p[3][0], p[3][1], 1])
   return mulMM(m, [v[0], 0, 0, 0, v[1], 0, 0, 0, v[2]])
 }
-// góc theo thứ tự: trên-trái, trên-phải, dưới-trái, dưới-phải
-function quad(el, w, h, q) {
-  const t = mulMM(basis(q), adj(basis([[0, 0], [w, 0], [0, h], [w, h]])))
+// Đưa 4 điểm `nguon` trong phần tử tới 4 điểm `dich`; thứ tự: trên-trái, trên-phải, dưới-trái, dưới-phải
+function homo(el, nguon, dich) {
+  const t = mulMM(basis(dich), adj(basis(nguon)))
   for (let i = 0; i < 9; i++) t[i] /= t[8]
   el.style.transform = `matrix3d(${[t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, t[8]].join(',')})`
 }
@@ -851,6 +751,15 @@ function quad(el, w, h, q) {
   }
   $('ledgerBg').innerHTML = html
 })()
+
+/* ── Cảnh 2: 31 nhịp chụp lúc kéo bốn góc trong ứng dụng thật ── */
+const NAN = Array.from({ length: 31 }, (_, i) => {
+  const im = new Image()
+  im.src = `canh/nan-${String(i).padStart(2, '0')}.webp`
+  im.style.cssText = 'width:992px;height:830px'
+  $('nan').appendChild(im)
+  return im
+})
 
 /* ── Chuẩn bị: gom phần tử của từng cảnh ─────────────── */
 const SC = CANH.map((c) => {
@@ -901,71 +810,98 @@ const RIENG = {
   },
 
   s2(lt) {
-    $('img1').style.transform = `scale(${1 + 0.025 * clamp(lt / 8)})`
-    // Hai tài liệu bay theo đường cong vào ô thả
-    const bay = (el, a, x0, y0) => {
+    const { bay: [b1, b2], xuLy, xong, gan } = MOC.s2
+    // Hai tài liệu bay theo đường cong vào giữa bàn làm việc
+    const bay = (el, a, x0, y0, x1, y1) => {
       const p = P(lt, a, 1.0, E.inOut)
-      const x1 = 182, y1 = 132, cx = 640, cy = -190
+      const cx = 760, cy = -230
       const x = (1 - p) * (1 - p) * x0 + 2 * (1 - p) * p * cx + p * p * x1
       const y = (1 - p) * (1 - p) * y0 + 2 * (1 - p) * p * cy + p * p * y1
-      const roi = clamp((lt - a - 0.85) / 0.3)
+      const roi = clamp((lt - a - 0.9) / 0.35)
       el.style.opacity = lt < a ? 0 : 1 - roi
-      el.style.transform = `translate(${x}px,${y}px) rotate(${lerp(14, -4, p)}deg) scale(${1 - 0.45 * roi})`
+      el.style.transform = `translate(${x}px,${y}px) rotate(${lerp(14, -3, p)}deg) scale(${1 - 0.3 * roi})`
     }
-    const [b1, b2] = MOC.s2.bay
-    bay($('doc1'), b1, 1080, -60)
-    bay($('doc2'), b2, 1140, 40)
-    const gon = (el, a) => {
-      const r = clamp((lt - a) / 0.8)
-      el.style.left = '241px'
-      el.style.top = '207px'
-      el.style.opacity = r > 0 && r < 1 ? 0.9 * (1 - r) : 0
-      el.style.transform = `scale(${1 + r * 3.2})`
-    }
-    gon($('rip1'), b1 + 0.95)
-    gon($('rip2'), b2 + 0.95)
-    // Mặt sổ vừa thêm sáng lên trong danh sách
-    const g = clamp((lt - b2 - 1.3) / 1.6)
-    $('glow1').style.opacity = g > 0 ? 0.55 + 0.45 * Math.sin(g * Math.PI * 2 + Math.PI / 2) * (1 - g) : 0
+    bay($('doc1'), b1, 1120, -60, 470, 250)
+    bay($('doc2'), b2, 1160, 60, 540, 285)
+    // App thật: danh sách tách từng mặt → đang xử lý → xong
+    $('n1').style.opacity = clamp((lt - xuLy) / 0.12)
+    $('n2').style.opacity = clamp((lt - xong) / 0.12)
+    // Máy quay lại gần danh sách vừa tách
+    const g = P(lt, gan, 1.3, E.inOut)
+    const s = lerp(1010 / 778, 2.36, g)
+    $('cam2').style.transform = `translate(0px,${lerp(0, -166 * 2.36, g)}px) scale(${s})`
   },
 
   s3(lt) {
-    const p = P(lt, MOC.s3.nan, 2.0, E.inOut)
-    const tu = [[118, 54], [874, 24], [26, 600], [984, 612]]
-    const den = [[0, 0], [1000, 0], [0, 625], [1000, 625]]
-    quad($('warp'), 1000, 625, tu.map((q, i) => [lerp(q[0], den[i][0], p), lerp(q[1], den[i][1], p)]))
+    const { keo, bam, nan } = MOC.s3
+    const i = Math.round(clamp((lt - keo[0]) / (keo[1] - keo[0])) * 30)
+    NAN.forEach((im, k) => { im.style.visibility = k === i ? 'inherit' : 'hidden' })
+    // Bấm「補正を適用」
+    conTro($('cur3'), lt, { di: 3.2, d: 0.7, bam, het: nan + 0.25, tu: [560, 420], den: [250, 22] })
+    // Sau khi bấm: tấm ảnh gốc phẳng dần tới đúng kết quả của app
+    const sau = lt >= nan
+    $('nanSau').style.opacity = sau ? 1 : 0
+    const im = $('nanGoc')
+    const p = P(lt, nan, 1.25, E.inOut)
+    const k = 992 / 863, W = 1000, H = 1106
+    const x0 = (373.625 - 216) * k, y0 = (153.625 - 52) * k, w0 = 547.734 * k, h0 = 605.75 * k
+    const x1 = (326.3125 - 216) * k, y1 = (110.797 - 52) * k, w1 = 642.359 * k, h1 = 710.39 * k
+    const goc = [[150, 68], [1608, 26], [20, 1964], [1792, 1968]].map(([x, y]) => [x / 1823, y / 2016])
+    const den = [[0, 0], [1, 0], [0, 1], [1, 1]]
+    const nguon = goc.map(([x, y]) => [x * W, y * H])
+    const dich = goc.map(([x, y], j) => [
+      lerp(x0 + x * w0, x1 + den[j][0] * w1, p),
+      lerp(y0 + y * h0, y1 + den[j][1] * h1, p),
+    ])
+    im.style.width = W + 'px'
+    im.style.height = H + 'px'
+    homo(im, nguon, dich)
+    // Phần bàn quanh cuốn sổ rút đi
+    const c = clamp(p / 0.6)
+    const q = [[0, 0], [1, 0], [1, 1], [0, 1]], qq = [goc[0], goc[1], goc[3], goc[2]]
+    im.style.clipPath = `polygon(${q.map((a, j) => `${lerp(a[0], qq[j][0], c) * 100}% ${lerp(a[1], qq[j][1], c) * 100}%`).join(',')})`
+    const thay = clamp((lt - nan - 1.2) / 0.16)
+    im.style.opacity = sau ? 1 - thay : 0
+    $('nanBan').style.opacity = 1 - clamp((lt - nan - 1.05) / 0.2)
   },
 
   s4(lt) {
     const rows = [...$('lg4').tBodies[0].rows]
     // Quét: từng dòng hiện ra khi vạch quét đi qua
-    rows.forEach((tr, i) => {
-      const q = P(lt, 0.8 + i * 0.45, 0.35)
-      tr.style.opacity = q
-    })
+    rows.forEach((tr, i) => { tr.style.opacity = P(lt, 0.8 + i * 0.45, 0.35) })
     const sp = clamp((lt - 0.7) / 2.2)
-    $('scan4').style.top = `${lerp(56, 56 + 5 * 64, sp)}px`
+    const dau0 = $('lg4').tHead.offsetHeight
+    $('scan4').style.top = `${lerp(dau0, dau0 + 5 * 67, sp)}px`
     $('scan4').style.opacity = sp > 0 && sp < 1 ? 1 : 0
 
     // Kiểm từng dòng: số dư trước ± tiền = số dư dòng này
     const PHEP = [
       null,
-      ['25,024', '−', '1,100', '23,924'],
-      ['23,924', '＋', '58,300', '82,224'],
-      ['82,224', '＋', '290,950', '373,174'],
-      ['373,174', '−', '350,000', '23,174'],
+      ['62,448', '−', '110', '62,338'],
+      ['62,338', '−', '20,000', '42,338'],
+      ['42,338', '−', '3,325', '39,013'],
+      ['39,013', '＋', '50,000', '89,013'],
     ]
     const { bat: BAT, tong, dau } = MOC.s4
     let dang = 0
     for (let i = 1; i <= 4; i++) if (lt >= BAT[i]) dang = i
     rows.forEach((tr, i) => {
       tr.classList.toggle('hl', dang > 0 && i === dang && lt < tong)
-      if (i > 0) tr.cells[5].textContent = lt >= BAT[i] + 0.5 ? 'OK' : ''
+      // Mắt xích nối xuống khi phép tính của dòng ấy đã khớp
+      const day = i === 0 ? clamp((lt - BAT[1] + 0.3) / 0.2) : P(lt, BAT[i] + 0.3, 0.3)
+      const [day_i, day_b] = tr.cells[0].firstChild.children
+      day_i.style.transform = `scaleY(${i === 0 ? 0 : day})`
+      day_b.classList.toggle('day', day >= 0.9)
+      if (i > 0) {
+        const ok = lt >= BAT[i] + 0.5
+        const o = tr.cells[6]
+        if (ok !== !!o.firstChild) o.innerHTML = ok ? CHECK : ''
+        if (ok) o.firstChild.style.transform = `scale(${0.6 + 0.4 * P(lt, BAT[i] + 0.5, 0.3, E.back)})`
+      }
     })
     const eq = $('eq4')
     if (lt >= tong) {
-      const v = P(lt, tong, 0.35)
-      eq.innerHTML = `<span class="sum" style="opacity:${v}">${CHECK_OK}全行、残高チェーンが一致</span>`
+      eq.innerHTML = `<span class="sum" style="opacity:${P(lt, tong, 0.35)}">全行、残高チェーンが一致</span>`
     } else if (dang === 0) {
       eq.innerHTML = `<span class="sum cho">${lt < 3.0 ? '読み取り中…' : '残高チェーンで検算中…'}</span>`
     } else {
@@ -973,9 +909,8 @@ const RIENG = {
       const v = P(lt, BAT[dang], 0.3)
       const ok = P(lt, BAT[dang] + 0.5, 0.35, E.back)
       eq.innerHTML = `<span>${a}</span><span class="op">${op}</span><span>${b}</span><span class="op">＝</span><span>${c}</span>` +
-        `<span class="pill" style="opacity:${clamp(ok)};transform:scale(${0.6 + 0.4 * ok})">${CHECK}一致</span>`
-      eq.style.opacity = 1
-      for (const s of eq.children) if (!s.classList.contains('pill')) {
+        `<span class="kq" style="opacity:${clamp(ok)};transform:scale(${0.6 + 0.4 * ok})">一致</span>`
+      for (const s of eq.children) if (!s.classList.contains('kq')) {
         s.style.opacity = v
         s.style.transform = `translateY(${(1 - v) * 14}px)`
       }
@@ -988,89 +923,101 @@ const RIENG = {
   },
 
   s5(lt) {
-    // Toàn cảnh → phóng về đúng vùng dòng 4 ở tỉ lệ 1:1 (ảnh nét nhất)
-    const { zoom, hang, bang, noi } = MOC.s5
-    const p = P(lt, zoom, 1.6, E.inOut)
-    const s = lerp(1660 / 2200, 1, p)
-    const tx = lerp(0, -400, p)
-    const ty = lerp(-150 * (1660 / 2200), -196, p)
+    // Toàn cảnh → lại gần dòng được chọn → hạ xuống kính lúp dưới ảnh
+    const { zoom, hang, bang, noi, gan } = MOC.s5
+    const p = P(lt, zoom, 1.4, E.inOut)
+    const g = P(lt, gan, 1.2, E.inOut)
+    const S1 = 1.6
+    const s = lerp(1660 / 1376, S1, p)
+    const tx = lerp(0, -219 * S1, p)
+    const ty = lerp(lerp(0, -205 * S1, p), -346 * S1, g)
     $('zoom5').style.transform = `translate(${tx}px,${ty}px) scale(${s})`
-    const ve = (id, a, d = 0.6) => { $(id).style.strokeDashoffset = 1 - P(lt, a, d, E.inOut) }
-    ve('ringRow', hang)
+    conTro($('cur5'), lt, { di: 1.2, d: 0.85, bam: hang, het: hang + 0.7, tu: [1010, 690], den: [905, 582], s: 0.72 })
+    $('so1').style.opacity = clamp((lt - hang - 0.08) / 0.2)
+    const ve = (id, a, d = 0.6) => {
+      $(id).style.strokeDashoffset = 1 - P(lt, a, d, E.inOut)
+      $(id).style.opacity = lt < a ? 0 : 1 - g
+    }
     ve('ringBand', bang)
-    ve('link5', noi, 0.5)
-    $('dotA').style.opacity = clamp((lt - noi) / 0.15)
-    $('dotB').style.opacity = clamp((lt - noi - 0.4) / 0.15)
-    const nhip = lt > noi + 0.6 ? 0.5 + 0.5 * Math.cos((lt - noi - 0.6) * 4) : 1
-    for (const id of ['ringRow', 'ringBand']) $(id).style.strokeWidth = 4 + 2 * (1 - nhip)
+    ve('link5', noi, 0.6)
   },
 
   s6(lt) {
-    const cell = $('cell6'), chk = $('chk6'), cur = $('cur6')
-    const SAI = '209,950', DUNG = '290,950'
+    const cell = $('cell6'), rows = [...$('lg6').tBodies[0].rows]
+    const SAI = '3,825', DUNG = '3,325'
     const { tro, click, go, xong } = MOC.s6
     // Ô vàng: nháy nhẹ để kéo mắt người xem
     if (lt < click) {
       const n = 0.5 + 0.5 * Math.cos(Math.max(0, lt - 0.9) * 5)
-      cell.style.background = lt > 0.9 ? `color-mix(in srgb, var(--warn-bg) ${60 + 40 * n}%, #ffe08a)` : 'var(--warn-bg)'
+      cell.style.background = lt > 0.9 ? mix('#ffe08a', '#fff2cc', 0.45 + 0.55 * n) : 'var(--warn-bg)'
       cell.style.boxShadow = 'inset 0 0 0 2px var(--warn-edge)'
       cell.textContent = SAI
       cell.style.color = 'var(--warn-ink)'
     } else if (lt < xong) {
-      const k = clamp(Math.floor((lt - go) / 0.12), 0, DUNG.length)
-      cell.style.background = '#fff'
-      cell.style.boxShadow = 'inset 0 0 0 3px var(--app-sel)'
-      cell.style.color = 'var(--app-in)'
+      const k = clamp(Math.floor((lt - go) / 0.16), 0, DUNG.length)
+      cell.style.background = 'var(--card)'
+      cell.style.boxShadow = 'inset 0 0 0 3px var(--sumi)'
+      cell.style.color = 'var(--out)'
       cell.textContent = lt < go ? SAI : DUNG.slice(0, k) + (Math.floor(lt * 3) % 2 ? '' : '│')
     } else {
-      const f = clamp((lt - xong) / 1.2)
-      cell.style.background = `color-mix(in srgb, var(--app-cell) ${100 * (1 - f)}%, #fff)`
+      const f = clamp((lt - xong) / 1.4)
+      cell.style.background = mix('#c6efce', '#fcfcfa', f)
       cell.style.boxShadow = 'none'
-      cell.style.color = 'var(--app-in)'
+      cell.style.color = 'var(--out)'
       cell.textContent = DUNG
     }
     const ok = lt >= xong
-    chk.textContent = ok ? 'OK' : 'NG'
-    chk.style.color = ok ? 'var(--app-ok)' : 'var(--warn-ink)'
-    chk.style.background = ok ? '' : 'var(--warn-bg)'
+    rows.forEach((tr, i) => {
+      const khop = i !== 1 || ok
+      const [day_i, day_b] = tr.cells[0].firstChild.children
+      day_i.style.transform = `scaleY(${i === 0 ? 0 : i === 1 ? P(lt, xong, 0.35) : 1})`
+      day_b.className = khop ? 'day' : 'sai'
+      const o = tr.cells[6]
+      const c = khop ? CHECK : ''
+      if (!!c !== !!o.firstChild) o.innerHTML = c
+      o.style.background = khop ? '' : 'var(--warn-bg)'
+      if (i === 1 && ok) o.firstChild.style.transform = `scale(${0.6 + 0.4 * P(lt, xong, 0.35, E.back)})`
+    })
 
     const eq = $('eq6')
-    const v = P(lt, 1.3, 0.4)
     if (!ok) {
-      eq.innerHTML = `<span>82,224</span><span class="op">＋</span><span>209,950</span><span class="op">＝</span><span>292,174</span>` +
-        `<span class="pill ng">残高 373,174 と不一致</span>`
-      eq.style.background = 'var(--warn-bg)'
+      eq.innerHTML = `<span>42,338</span><span class="op">−</span><span>3,825</span><span class="op">＝</span><span>38,513</span>` +
+        `<span class="kq ng">残高 39,013 と不一致</span>`
+      eq.style.background = mix('#faf8f5', '#fff2cc', P(lt, 1.0, 0.4))
+      for (const o of eq.children) o.style.opacity = P(lt, 1.2, 0.4)
     } else {
       const q = P(lt, xong, 0.35, E.back)
-      eq.innerHTML = `<span>82,224</span><span class="op">＋</span><span>290,950</span><span class="op">＝</span><span>373,174</span>` +
-        `<span class="pill" style="transform:scale(${0.6 + 0.4 * q})">${CHECK}一致</span>`
-      eq.style.background = 'var(--paper-2)'
+      eq.innerHTML = `<span>42,338</span><span class="op">−</span><span>3,325</span><span class="op">＝</span><span>39,013</span>` +
+        `<span class="kq" style="transform:scale(${0.6 + 0.4 * q})">一致</span>`
+      eq.style.background = 'var(--band)'
     }
-    eq.style.opacity = v
 
     // Con trỏ chuột đi tới ô vàng rồi bấm
-    const m = P(lt, tro, 1.0, E.inOut)
-    const bam = lt > click && lt < click + 0.25 ? 0.85 : 1
-    cur.style.opacity = clamp((lt - tro + 0.2) / 0.3) * (1 - clamp((lt - xong + 0.3) / 0.4))
-    cur.style.transform = `translate(${lerp(900, 560, m)}px,${lerp(560, 205, m)}px) scale(${bam})`
+    conTro($('cur6'), lt, { di: tro, d: 0.95, bam: click, het: xong - 0.3, tu: [860, 520], den: [470, 250] })
   },
 
   s7(lt) {
-    const { nut, file, soat } = MOC.s7
-    const g = clamp((lt - nut) / 0.9)
-    $('glow7').style.opacity = g > 0 && g < 1 ? Math.sin(g * Math.PI) : 0
+    const { keo, nut, file, soat } = MOC.s7
+    // Hộp xuất thật: xem lựa chọn trước, rồi kéo xuống nút tải
+    const k = P(lt, keo, 1.0, E.inOut)
+    $('xuat').style.transform = `translateY(${-259 * k}px)`
+    conTro($('cur7'), lt, { di: nut - 0.6, d: 0.9, bam: nut + 0.45, het: nut + 0.95, tu: [560, 560], den: [800, 744] })
     const p = P(lt, file, 0.8)
     $('xl7').style.opacity = p
     $('xl7').style.transform = `translateY(${(1 - p) * 60}px)`
-    const f = clamp((lt - soat) / 1.8)
-    $('xlOk').style.background = `rgba(31,138,102,${0.2 * Math.sin(f * Math.PI)})`
+    $('xlOk').style.background = lt >= soat ? mix('#ffffff', '#c6efce', P(lt, soat, 0.5)) : ''
+    $('xlOk').style.color = lt >= soat ? 'var(--ok-ink)' : ''
+    $('xlOk').style.fontWeight = 700
   },
 
   s8(lt) {
-    // Gạch chân vàng chạy qua, chữ ngả sang vàng theo
-    const m = P(lt, MOC.s8.gach, 0.8, E.inOut)
-    $('mark8').style.setProperty('--m', m)
-    $('mark8').style.color = mix('#f4f7f8', '#f2d27a', m)
+    // Bút tô vàng chạy qua, chữ trong vệt tô chuyển sang mực
+    const m = P(lt, MOC.s8.gach, 0.9, E.inOut)
+    $('to8').style.setProperty('--m', m)
+    const chu = $('to8').firstChild
+    chu.style.backgroundImage = `linear-gradient(90deg, #1c1d1f ${m * 100}%, #fcfcfa ${m * 100}%)`
+    chu.style.webkitBackgroundClip = 'text'
+    chu.style.color = 'transparent'
   },
 }
 
@@ -1103,12 +1050,12 @@ function seek(t) {
     const act = clamp((t - a + 0.2) / 0.4) * clamp((b + 0.2 - t) / 0.4)
     const qua = t > b ? 1 : 0
     const n = el.querySelector('b')
-    n.style.background = `rgba(244,247,248,${act})`
-    n.style.color = act > 0.5 ? '#203b50' : '#f4f7f8'
-    n.style.borderColor = `rgba(244,247,248,${0.5 + 0.5 * act})`
-    el.style.opacity = 0.4 + 0.6 * Math.max(act, qua * 0.55)
+    n.style.background = `rgba(191,58,43,${act})`
+    n.style.color = act > 0.5 ? '#fff' : '#47484b'
+    n.style.borderColor = mix('#616266', '#bf3a2b', act)
+    el.style.opacity = 0.62 + 0.38 * Math.max(act, qua * 0.5)
   })
-  $('bug').style.opacity = clamp((t - RANGE[1][0]) / 0.5) * clamp((CANH[CANH.length - 1].a - t) / 0.4) * 0.9
+  $('bug').style.opacity = clamp((t - RANGE[1][0]) / 0.5) * clamp((RANGE[5][1] - t) / 0.4)
 
   return new Promise((r) => requestAnimationFrame(() => r(true)))
 }
@@ -1119,11 +1066,12 @@ window.HIEU_UNG = HIEU_UNG
 
 /* ── Nạp đủ phông chữ + ảnh trước khi cho phép chụp ─────── */
 window.__ready = (async () => {
-  const chu = document.body.textContent + '0123456789,−＋＝│OKNG一致不一致残高と'
+  const chu = document.body.textContent + '0123456789,−＋＝│OK一致不一致残高と読み取り中…残高チェーンで検算中…全行、が一致'
   const kieu = [
     '800 60px "Shippori Mincho"', '600 60px "Shippori Mincho"',
     '500 30px "Zen Kaku Gothic New"', '700 30px "Zen Kaku Gothic New"',
     '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"',
+    '500 30px "Noto Sans JP"', '700 30px "Noto Sans JP"', '400 30px "Shippori Antique"',
   ]
   await Promise.all(kieu.map((k) => document.fonts.load(k, chu)))
   await document.fonts.ready

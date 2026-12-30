@@ -324,7 +324,7 @@ function ScreenBlock() {
         <div className="sc-shot">
           <button type="button" className="sc-open" aria-label={c.zoom} onClick={() => lightbox.current?.showModal()}>
             <Image
-              src="/shots/app-giay.webp"
+              src="/shots/app-giay-2.webp"
               alt={c.alt}
               width={2200}
               height={1375}
@@ -368,7 +368,7 @@ function ScreenBlock() {
           </button>
           <div className="sc-lb-pane">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/shots/app-giay.webp" alt={c.alt} width={2200} height={1375} loading="lazy" />
+            <img src="/shots/app-giay-2.webp" alt={c.alt} width={2200} height={1375} loading="lazy" />
           </div>
         </dialog>
         <ol className="sc-legend">
@@ -450,7 +450,7 @@ function Film() {
             controls
             playsInline
             preload="metadata"
-            poster="/video/gioi-thieu-poster.jpg"
+            poster="/video/gioi-thieu-2-poster.jpg"
             aria-label={c.title.join('')}
             onPlay={() => setStarted(true)}
             onWaiting={() => started && setLoading(true)}
@@ -467,7 +467,7 @@ function Film() {
               setFailed(true)
             }}
           >
-            <source src="/video/gioi-thieu.mp4" type="video/mp4" />
+            <source src="/video/gioi-thieu-2.mp4" type="video/mp4" />
           </video>
           {loading && (
             <div className="film-spin" role="status">
@@ -487,7 +487,7 @@ function Film() {
         <p className="film-note">
           {failed ? (
             <>
-              {c.failed} <a href="/video/gioi-thieu.mp4">{c.open}</a>
+              {c.failed} <a href="/video/gioi-thieu-2.mp4">{c.open}</a>
             </>
           ) : (
             c.phone

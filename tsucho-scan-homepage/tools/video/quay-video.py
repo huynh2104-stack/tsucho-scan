@@ -199,7 +199,8 @@ def main() -> None:
     ap.add_argument("--crf", type=int, default=20, help="chất lượng H.264: nhỏ hơn = nét hơn, file nặng hơn")
     ap.add_argument("--tu", type=float, default=0.0, help="quay từ giây")
     ap.add_argument("--den", type=float, default=None, help="quay tới giây")
-    ap.add_argument("--ten", default="gioi-thieu", help="tên file ra trong public/video")
+    # Đổi hình thì đổi luôn số ở đuôi tên: trình duyệt giữ bản cũ trong bộ nhớ đệm 4 giờ
+    ap.add_argument("--ten", default="gioi-thieu-2", help="tên file ra trong public/video")
     ap.add_argument("--chi-bia", action="store_true", help="chỉ tạo lại ảnh bìa, không quay video")
     ap.add_argument("--chi-tron", action="store_true", help="chỉ ghép lại giọng đọc + nhạc nền (vài giây), không quay lại hình")
     ap.add_argument("--giong", default="sulafat", help="thư mục giọng trong am-thanh/ (sulafat, grok, …)")

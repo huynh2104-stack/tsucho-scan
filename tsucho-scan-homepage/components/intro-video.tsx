@@ -48,7 +48,7 @@ export function IntroVideo() {
           <video
             ref={video}
             className="block h-full w-full"
-            poster="/video/gioi-thieu-poster.jpg"
+            poster="/video/gioi-thieu-2-poster.jpg"
             preload="metadata"
             playsInline
             controls={daBam}
@@ -56,7 +56,7 @@ export function IntroVideo() {
             onLoadedMetadata={docDoDai}
             onPlay={() => setDaBam(true)}
           >
-            <source src="/video/gioi-thieu.mp4" type="video/mp4" />
+            <source src="/video/gioi-thieu-2.mp4" type="video/mp4" />
           </video>
 
           {!daBam && (
