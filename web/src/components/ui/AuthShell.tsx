@@ -6,17 +6,17 @@ import LangMenu from "@/components/LangMenu";
 import { BrandMark } from "@/components/ui/Brand";
 import { useT } from "@/lib/i18n";
 
-/** Khung chung cho /verify, /reset, /forgot: dải mực mảnh có tên app + nút ngôn ngữ, thẻ ở giữa. */
+/** Khung chung cho /verify, /reset, /forgot: dải trên có tên app + nút ngôn ngữ, thẻ ở giữa. */
 export default function AuthShell({ children }: { children: ReactNode }) {
   const { t } = useT();
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-page">
-      <header className="on-ink flex h-12 flex-none items-center justify-between bg-shell pl-4 pr-1 text-shellink">
+      <header className="on-ink flex h-[52px] flex-none items-center justify-between border-b border-rule bg-shell pl-4 pr-1.5 text-shellink">
         <span className="flex items-center gap-2">
-          <BrandMark size={24} />
-          <span className="text-t15 font-bold">{t.appName}</span>
+          <BrandMark size={26} />
+          <span className="font-disp text-t18 font-semibold">{t.appName}</span>
         </span>
-        <LangMenu className="max-sm:h-10 max-sm:w-10 max-sm:px-0" />
+        <LangMenu className="max-sm:h-11" />
       </header>
       <div className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="m-auto w-full max-w-[484px] px-4 py-8 sm:py-12">

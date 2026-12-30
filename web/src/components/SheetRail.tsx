@@ -308,7 +308,7 @@ export default function SheetRail({
                       className="scanline pointer-events-none absolute inset-x-0 top-0 h-[78%]"
                       style={{
                         background:
-                          "linear-gradient(to bottom, transparent 4%, color-mix(in srgb, var(--accent) 22%, transparent) 12%, var(--accent) 13%, var(--accent) 15%, transparent 15.5%)",
+                          "linear-gradient(to bottom, transparent 4%, color-mix(in srgb, var(--mark) 22%, transparent) 12%, var(--mark) 13%, var(--mark) 15%, transparent 15.5%)",
                       }}
                     />
                   )}
@@ -334,7 +334,7 @@ export default function SheetRail({
                           el.blur();
                         }
                       }}
-                      className="field min-h-[calc(26px*var(--fs))] px-1 text-t13 font-bold"
+                      className="field min-h-[calc(26px*var(--fs))] px-1 text-t13 font-bold max-lg:text-t16"
                     />
                   ) : (
                     <span

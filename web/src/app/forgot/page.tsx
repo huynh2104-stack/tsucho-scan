@@ -59,7 +59,7 @@ export default function ForgotPage() {
 
   return (
     <AuthShell>
-      <h1 className="text-t22 font-bold">{t.forgotHead}</h1>
+      <h1 className="font-disp text-t22 font-semibold">{t.forgotHead}</h1>
       {done ? (
         <p role="status" data-testid="forgot-done" className="mt-3 flex items-start gap-2 text-t14 leading-[1.7] text-ink2">
           <CheckCircle size={18} aria-hidden className="mt-[calc(3px*var(--fs))] flex-none text-accent" />

@@ -20,12 +20,15 @@ import {
 export type ThemeMode = "light" | "dark" | "system";
 
 export const THEME_KEY = "tsucho.theme";
+/** Chưa ai chọn gì thì SÁNG, kể cả khi máy đang để tối: app là một cuốn sổ giấy, và người dùng đi thẳng từ trang giới
+ *  thiệu (nền giấy) sang. Muốn tối hoặc theo máy thì chọn trong ⚙. Script ở layout.tsx dùng cùng mặc định này. */
+export const DEFAULT_THEME: ThemeMode = "light";
 
 const ThemeCtx = createContext<{
   mode: ThemeMode;
   resolved: "light" | "dark";
   setMode: (m: ThemeMode) => void;
-}>({ mode: "system", resolved: "light", setMode: () => {} });
+}>({ mode: DEFAULT_THEME, resolved: "light", setMode: () => {} });
 
 function systemDark() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -38,20 +41,20 @@ function apply(mode: ThemeMode): "light" | "dark" {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>("system");
+  const [mode, setModeState] = useState<ThemeMode>(DEFAULT_THEME);
   const [resolved, setResolved] = useState<"light" | "dark">("light");
 
   useEffect(() => {
     const saved = localStorage.getItem(THEME_KEY) as ThemeMode | null;
     const start: ThemeMode =
-      saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+      saved === "light" || saved === "dark" || saved === "system" ? saved : DEFAULT_THEME;
     setModeState(start);
     setResolved(apply(start));
 
     // Người dùng đổi chủ đề của hệ điều hành trong lúc đang mở trang
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const onChange = () => {
-      const cur = (localStorage.getItem(THEME_KEY) as ThemeMode | null) ?? "system";
+      const cur = (localStorage.getItem(THEME_KEY) as ThemeMode | null) ?? DEFAULT_THEME;
       if (cur === "system") setResolved(apply("system"));
     };
     mq.addEventListener("change", onChange);

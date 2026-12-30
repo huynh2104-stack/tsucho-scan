@@ -33,12 +33,16 @@ import {
 import type { AccountMeta, EditField, ResultStore, Sheet, Tx } from "@/lib/api";
 import { followersOf, type BlockRef, type MetaDraft } from "@/lib/bookinfo";
 import type { DictField } from "@/lib/corrections";
+import { usePhone } from "@/lib/media";
 import { renderProbe } from "@/lib/renderProbe";
 import BookInfoDialog from "@/components/BookInfoDialog";
+import PhoneLedger, { chainLink } from "@/components/PhoneLedger";
 import Seal from "@/components/ui/Seal";
 import Segmented from "@/components/ui/Segmented";
 import {
   ArrowCounterClockwise,
+  CaretLeft,
+  CaretRight,
   Check,
   CircleNotch,
   Lightbulb,
@@ -68,16 +72,6 @@ const FRESH_S = 30;
 const NOT_FRESH: ReadonlySet<string> = new Set();
 /** Số dòng kẻ trống của sổ chưa có kết quả. */
 const BLANK_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
-
-/** Mắt xích của một dòng. Dòng không in số dư (検算 ―) chưa chứng minh được gì nên chỉ là vạch ngang, không phải mắt khép kín. */
-function chainLink(info: RowInfo, first: boolean, last: boolean): string {
-  if (info.state === "note") return "note";
-  if (info.state === "confirmed") return "sealed";
-  if (info.need) return "open";
-  if (first) return "first";
-  if (last) return "last";
-  return info.chk === "OK" ? "ok" : "note";
-}
 
 export type OptCols = { store: boolean; extra: boolean; kind: boolean };
 /** Lựa chọn của người dùng. `store: null` = chưa chọn: cột 取扱店 tự hiện khi sổ có dữ liệu cột đó (cột trống chỉ tốn chỗ của 摘要). */
@@ -853,6 +847,8 @@ function AccountCardImpl({
   rowBase,
   sel,
   draw,
+  onOpenRow,
+  first,
 }: {
   meta: AccountMeta;
   rows: Tx[];
@@ -890,6 +886,10 @@ function AccountCardImpl({
   sel: Rect | null;
   /** Mặt sổ vừa quét xong: đường chuỗi tự vẽ từ trên xuống một lần. */
   draw: boolean;
+  /** Có = đang ở điện thoại: vẽ danh sách hai hàng chữ, chạm vào dòng thì mở tờ sửa. */
+  onOpenRow: ((ref: TxRef) => void) | null;
+  /** Khối đầu tiên của khung (chỗ duy nhất hiện câu nhắc «chạm vào một dòng»). */
+  first: boolean;
 }) {
   renderProbe("AccountCard");
   // Địa chỉ từng dòng: tạo MỘT lần cho mỗi (mặt sổ, khối, số dòng) để `Row` (memo) thấy cùng một tham chiếu
@@ -936,21 +936,21 @@ function AccountCardImpl({
       <header
         data-account-head
         title={sourceLabel}
-        className="ledger-bleed flex h-[calc(36px*var(--fs))] items-center gap-2 overflow-hidden whitespace-nowrap pl-[22px] pr-2"
+        className="ledger-bleed flex h-[calc(36px*var(--fs))] items-center gap-2 overflow-hidden whitespace-nowrap pl-[22px] pr-2 max-sm:h-12 max-sm:pl-4"
       >
         {/* Chỉ đánh số khi MỘT mặt sổ chứa nhiều sổ khác nhau — nếu không, con
             số này nằm cạnh số thứ tự mặt sổ và gây nhầm hai thứ khác nhau. */}
         {ofTotal > 1 && <span className="tag tnum flex-none">{t.accountNo(index + 1, ofTotal)}</span>}
         {/* Không có bìa sổ thì model không biết tên ngân hàng. Ghi tên mặt sổ
             thay vì "(chưa rõ ngân hàng)" — vừa gọn vừa cho biết đang xem gì. */}
-        <span className="min-w-[4em] truncate text-t14 font-bold">{meta.bank_name || fallbackTitle}</span>
+        <span className="min-w-[4em] truncate font-disp text-t16 font-semibold">{meta.bank_name || fallbackTitle}</span>
         {meta.account_no && <span className="num flex-none text-t13 text-ink3">{meta.account_no}</span>}
         <button
           data-act="edit-meta"
           onClick={() => onEditMeta(refs[0].sheet, refs[0].block)}
           title={t.bookInfoEdit}
           aria-label={t.bookInfoEdit}
-          className="btn btn-ghost btn-sm btn-icon flex-none"
+          className="btn btn-ghost btn-sm btn-icon flex-none max-sm:!h-11 max-sm:!w-11"
         >
           <PencilSimple size={15} />
         </button>
@@ -966,13 +966,30 @@ function AccountCardImpl({
           disabled={allConfirmed}
           title={t.confirmAllHint}
           aria-label={ofTotal > 1 ? t.confirmAllBook : t.confirmAll}
-          className="btn btn-quiet btn-sm flex-none"
+          className="btn btn-quiet btn-sm flex-none max-sm:min-h-10 max-sm:min-w-10"
         >
           <Check size={14} />
           <span className="@max-[480px]/ledger:hidden">{ofTotal > 1 ? t.confirmAllBook : t.confirmAll}</span>
         </button>
       </header>
 
+      {onOpenRow ? (
+        <PhoneLedger
+          rows={rows}
+          infos={infos}
+          refs={refs}
+          matches={matches}
+          filtering={!!q}
+          selectedRow={selectedRow}
+          totals={{ out: totalOut, inn: totalIn, last: q ? null : (lastBal ?? null) }}
+          hint={first}
+          t={t}
+          lang={lang}
+          onOpen={onOpenRow}
+          onAdd={() => insertAfter && onAddRow(insertAfter)}
+          onAutoBalance={() => onAutoBalance(refs[0].sheet, refs[0].block)}
+        />
+      ) : (
       <div className={draw ? "chain-draw" : undefined}>
         <table className="ledger-table">
           <TableHead cols={cols} t={t} />
@@ -1049,6 +1066,7 @@ function AccountCardImpl({
           </tfoot>
         </table>
       </div>
+      )}
     </section>
   );
 }
@@ -1124,6 +1142,8 @@ export default function ReviewPane({
   footer,
   scanText,
   onHoverRow,
+  onOpenRow,
+  onStepSheet,
 }: {
   store: ResultStore;
   sheets: Sheet[];
@@ -1163,8 +1183,13 @@ export default function ReviewPane({
   scanText?: string;
   /** Rê chuột lên một dòng của bảng (null = rời bảng). Chỉ gọi khi ĐỔI dòng; nhận hàm có danh tính cố định. */
   onHoverRow?: (ref: TxRef | null) => void;
+  /** Điện thoại: chạm vào một dòng → mở tờ sửa. Phải có danh tính cố định (dòng đang memo). */
+  onOpenRow: (ref: TxRef) => void;
+  /** Điện thoại: lật sang mặt sổ trước / sau ngay trong khung kết quả. */
+  onStepSheet: (sheetId: string) => void;
 }) {
   const { t, lang } = useT();
+  const phone = usePhone();
   const scroller = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
   /** Khối đang mở hộp «Thông tin sổ» (null = đóng). */
@@ -1449,6 +1474,8 @@ export default function ReviewPane({
             : null
         }
         draw={fresh.has(sheetId)}
+        onOpenRow={phone ? onOpenRow : null}
+        first={bi === 0 && (mode === "page" || scanned[0]?.id === sheetId)}
       />
     ));
     return (
@@ -1471,7 +1498,7 @@ export default function ReviewPane({
     return (
       <div className="ledger-pane flex h-full min-h-0 flex-col bg-card">
         <div className="flex h-11 flex-none items-center border-b border-rule2 px-3">
-          <h2 className="text-t14 font-bold">{t.reviewTitle}</h2>
+          <h2 className="font-disp text-t16 font-semibold">{t.reviewTitle}</h2>
         </div>
         <div className="ledger-grid thin-scroll min-h-0 flex-1 overflow-auto" style={gridStyle}>
           <BlankLedger
@@ -1481,17 +1508,21 @@ export default function ReviewPane({
             text={scanText ?? (sheets.length > 0 ? t.ledgerBlankNotScanned : t.ledgerBlankNoPages)}
           />
         </div>
-        <div className="flex h-11 flex-none items-center gap-2 border-t border-rule px-3">{footer}</div>
+        {footer && <div className="flex h-11 flex-none items-center gap-2 border-t border-rule px-3">{footer}</div>}
       </div>
     );
   }
 
+  // Điện thoại: lật mặt sổ ngay trong khung, và ô lọc chỉ có chỗ ở dạng danh sách (hoặc khi đang lọc dở)
+  const place = scanned.findIndex((s) => s.id === activeSheet);
+  const pager = phone && mode === "page" && scanned.length > 1 && !filter;
+
   return (
     <div className="ledger-pane flex h-full min-h-0 flex-col bg-card">
       {/* Đầu sổ: một dòng CAO CỐ ĐỊNH, chữ dài tự cắt. Bộ lọc chỉ để XEM, không ảnh hưởng file xuất */}
-      <div className="flex h-11 flex-none items-center gap-3 overflow-hidden whitespace-nowrap border-b border-rule2 px-3">
+      <div className="flex h-11 flex-none items-center gap-3 overflow-hidden whitespace-nowrap border-b border-rule2 px-3 max-sm:h-auto max-sm:min-h-11 max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-0 max-sm:py-0.5 max-[389px]:px-2">
         <h2 title={t.reviewSubtitle} className="flex min-w-0 flex-1 items-baseline gap-2 @max-[480px]/ledger:hidden">
-          <span className="flex-none text-t14 font-bold">{t.reviewTitle}</span>
+          <span className="flex-none font-disp text-t16 font-semibold">{t.reviewTitle}</span>
           {pageName && <span className="min-w-0 truncate text-t13 font-normal text-ink2">{pageName}</span>}
           <span className="tnum flex-none text-t13 font-normal text-ink3">
             {t.statusRows(rowsHere)}
@@ -1508,7 +1539,20 @@ export default function ReviewPane({
             { id: "list", label: `${t.viewAsList} (${scanned.length})` },
           ]}
         />
-        <div title={t.filterNote} className="relative min-w-0 flex-[0_1_200px]">
+        {pager && (
+          <div className="ml-auto flex flex-none items-center">
+            <button type="button" onClick={() => onStepSheet(scanned[place - 1].id)} disabled={place <= 0} aria-label={t.pagePrev} className="btn btn-ghost btn-icon h-11 w-11 max-[389px]:w-9">
+              <CaretLeft size={18} aria-hidden />
+            </button>
+            <span className="tnum min-w-[2.6em] text-center text-t13 text-ink2">
+              {place + 1}/{scanned.length}
+            </span>
+            <button type="button" onClick={() => onStepSheet(scanned[place + 1].id)} disabled={place >= scanned.length - 1} aria-label={t.pageNext} className="btn btn-ghost btn-icon h-11 w-11 max-[389px]:w-9">
+              <CaretRight size={18} aria-hidden />
+            </button>
+          </div>
+        )}
+        <div title={t.filterNote} className={`relative min-w-0 flex-[0_1_200px] ${pager ? "hidden" : ""}`}>
           <MagnifyingGlass size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink3" />
           <input
             value={filter}
@@ -1586,6 +1630,7 @@ export default function ReviewPane({
       {/* Chân sổ: MỘT thanh CAO CỐ ĐỊNH, luôn có mặt, nên chọn dòng vàng không đẩy bảng đi đâu cả. Dòng cần soát đang chọn thì
           hiện lý do + gợi ý sửa; còn lại hiện cột phụ, nhắc phím và tên sổ. `data-fixbar` nằm ở đây: thứ giữ cao cố định là khung
           này, không phải nội dung. Đang bôi đen thì số ô đã chọn được ưu tiên vì người ta đang chờ nó để chép. */}
+      {(fixBar || footer) && !phone && (
       <div data-fixbar className="flex h-11 flex-none items-center gap-1 overflow-hidden whitespace-nowrap border-t border-rule px-3">
         {fixBar && pickedCount === 0 ? (
           fixBar
@@ -1623,6 +1668,7 @@ export default function ReviewPane({
           </>
         )}
       </div>
+      )}
 
 
       {metaTarget && store[metaTarget.sheet]?.blocks[metaTarget.block] && (

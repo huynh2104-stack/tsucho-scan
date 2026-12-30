@@ -27,7 +27,7 @@ export default function LangMenu({ className = "" }: { className?: string }) {
       }))}
     >
       <Translate size={18} aria-hidden className="flex-none" />
-      <span className="max-sm:sr-only">{LANG_LABEL[lang]}</span>
+      <span>{LANG_LABEL[lang]}</span>
     </Menu>
   );
 }

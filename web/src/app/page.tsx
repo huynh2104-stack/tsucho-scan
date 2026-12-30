@@ -98,9 +98,12 @@ import {
 import { useT } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { formatUsd, needsScanConfirm, overDemoQuota, scanHint } from "@/lib/scanplan";
+import { plainError } from "@/lib/neterr";
 import { canRetry, followScan, nextProgress, nextStates, settleStates, untilOnline, type FollowEnd, type ScanProgress, type ScanStates } from "@/lib/scanrun";
+import { useNarrow } from "@/lib/media";
 import { useTour } from "@/lib/tour";
-import DropZone, { BenchDrop } from "@/components/DropZone";
+import DropZone, { BenchDrop, openPicker } from "@/components/DropZone";
+import PhoneDock, { type NextStep, type Pane } from "@/components/PhoneDock";
 import Tour from "@/components/Tour";
 import SheetRail, { Tick } from "@/components/SheetRail";
 import SheetViewer from "@/components/SheetViewer";
@@ -121,7 +124,8 @@ import LedgerToolbar from "@/components/LedgerToolbar";
 import FixBar from "@/components/FixBar";
 import DupCompare from "@/components/DupCompare";
 import Splitter from "@/components/Splitter";
-import StatusBar from "@/components/StatusBar";
+import RowSheet from "@/components/RowSheet";
+import StatusBar, { CaveatLine } from "@/components/StatusBar";
 import { MagicWand, Scan, Trash, UploadSimple, X, CircleNotch } from "@/components/ui/icons";
 
 /** Lỗi đang hiện trên thanh đỏ — giữ MÃ chứ không giữ câu đã dịch. */
@@ -211,7 +215,7 @@ export default function Workbench() {
     // Hết phần chung của tài khoản «お試し» (theo IP hoặc tổng cả ngày): mời đăng ký thay vì báo «còn N lượt».
     if (e.code === "demo_quota" && (e.info?.scope === "ip" || e.info?.scope === "all")) return t.scanQuotaShared;
     if (e.code === "demo_quota") return t.scanDemoQuota(e.info?.limit ?? 0);
-    return e.text;
+    return plainError(e.text, t.errOffline);
   }, [t]);
   const { user, ready } = useAuth();
   const { prefs } = usePrefs();
@@ -305,7 +309,19 @@ export default function Workbench() {
   /* Điện thoại không đủ chỗ cho 3 khung cạnh nhau; xếp chồng thì mỗi khung
      còn 1/3 màn hình, không dùng được. Nên dưới `lg` chỉ hiện MỘT khung, đổi
      bằng 3 thẻ ở dưới cùng. Từ `lg` trở lên vẫn là 3 khung như cũ. */
-  const [pane, setPane] = useState<"list" | "image" | "result">("list");
+  const [pane, setPane] = useState<Pane>("list");
+  const narrow = useNarrow();
+  /** Đang cắt / nắn / tinh chỉnh ảnh: màn hẹp ẩn thanh «việc kế tiếp» để không có hai nút chính tranh nhau. */
+  const [imgEditing, setImgEditing] = useState(false);
+  // Khung nào đang mở — phần nằm ngoài trang này (thanh お試し) dựa vào đây để nhường chỗ cho bảng trên màn hẹp
+  useEffect(() => {
+    document.body.dataset.pane = pane;
+    return () => {
+      delete document.body.dataset.pane;
+    };
+  }, [pane]);
+  /** Điện thoại: dòng đang mở ở tờ sửa. */
+  const [rowSheet, setRowSheet] = useState<TxRef | null>(null);
 
   const [mode, setMode] = useState<ViewMode>("page");
   const [cols, setCols] = useState<ColPrefs>({ store: null, extra: false, kind: true });
@@ -415,9 +431,10 @@ export default function Workbench() {
   const caseId = ws?.id;
   const caseName = ws?.book_name ?? "";
   const caseArchived = !!ws?.archived;
+  const caseMade = ws?.created_at;
   useEffect(() => {
-    if (caseId) setCurrentCase({ id: caseId, name: caseName, archived: caseArchived });
-  }, [caseId, caseName, caseArchived, setCurrentCase]);
+    if (caseId) setCurrentCase({ id: caseId, name: caseName, archived: caseArchived, createdAt: caseMade });
+  }, [caseId, caseName, caseArchived, caseMade, setCurrentCase]);
   useEffect(() => () => setCurrentCase(null), [setCurrentCase]);
 
   const sheets = ws?.sheets ?? [];
@@ -562,8 +579,10 @@ export default function Workbench() {
     async (files: File[], beforeId?: string) => {
       if (!ws) return;
       const ok = files.filter((f) => /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
+      // Loại không mở được thì NÓI RA: bỏ qua im lặng (ảnh HEIC, Word…) thì người dùng tưởng app hỏng
+      const bad = files.filter((f) => !ok.includes(f)).map((f) => f.name);
+      setErr(bad.length ? { text: t.fileUnsupported(bad.join(", ")) } : null);
       if (ok.length === 0) return;
-      setErr(null);
       const pend: PendingUpload[] = ok.map((f) => ({
         key: Math.random().toString(36).slice(2),
         name: f.name,
@@ -618,7 +637,7 @@ export default function Workbench() {
         setUploads((prev) => prev.filter((u) => !pend.some((x) => x.key === u.key)));
       }
     },
-    [ws, autoPrep],
+    [ws, autoPrep, t],
   );
 
   /** Cho máy tự xoay + cắt gọn các mặt sổ đang tích chọn (mặt đã quét bị bỏ qua). */
@@ -979,7 +998,10 @@ export default function Workbench() {
         // Quét xong mà khung phải trống thì người dùng tưởng thất bại →
         // tự mở mặt sổ đầu tiên vừa quét mà CÓ giao dịch
         const first = read.find((id) => w.results?.[id]?.blocks?.length);
-        if (first) setActive(first);
+        if (first) {
+          setActive(first);
+          setPane("result");          // màn hẹp: quét xong là để xem bảng, không bắt người dùng tự tìm thẻ (màn rộng không đổi gì)
+        }
       }
     } catch (e) {
       setStates((prev) => settleStates(prev, ids, []));
@@ -1234,8 +1256,10 @@ export default function Workbench() {
     const applyAll = () =>
       commitStore((prev) => applyToRows(prev, similarRows(prev, order, field, key, right), field, right));
     const id = Date.now();
+    // Học là việc máy tự làm, nên lần nào cũng phải có lối bỏ ngay tại chỗ (toàn bộ từ điển nằm ở ⚙)
+    const forget = { label: t.dictForget, onClick: () => void corr.remove(entry.id).catch(() => {}) };
     if (n === 0) {
-      setToast({ id, text: t.dictLearned(wrong, right), ms: 5000 });
+      setToast({ id, text: t.dictLearned(wrong, right), actions: [forget], ms: 7000 });
     } else if (corr.mode === "auto") {
       applyAll();
       setToast({ id, text: t.dictAutoDone(n), actions: [{ label: t.undoEdit, onClick: undoEdit }] });
@@ -1535,6 +1559,12 @@ export default function Workbench() {
   const sDismissLink = useStable(dismissLink);
   const sUndismissLink = useStable(undismissLink);
   const sToggleCol = useStable((k: keyof OptCols, current: boolean) => setCols((p) => ({ ...p, [k]: !current })));
+  /** Điện thoại: chạm vào dòng (hoặc bước sang dòng kề) → tờ sửa mở đúng dòng đó, ảnh và khung chọn đi theo. */
+  const sOpenRow = useStable((ref: TxRef) => {
+    setSelRow(ref);
+    if (ref.sheet !== active) setActive(ref.sheet);
+    setRowSheet(ref);
+  });
   const sSelectRow = useStable((ref: TxRef) => {
     setSelRow(ref);
     setActive(ref.sheet);
@@ -1570,6 +1600,49 @@ export default function Workbench() {
       hotRow.current = null;
     };
   }, []);
+
+  /* Màn hẹp: MỘT việc kế tiếp cho cả hồ sơ, tính từ dữ liệu chứ không từ thẻ đang mở — quét → soát → xuất.
+     Có tích thì quét đúng những mặt đã tích (trừ mặt đã đọc rồi), không tích gì thì quét mọi mặt chưa đọc. */
+  // Mặt đã có kết quả mà ảnh bị xoay/chỉnh sau đó thì KHÔNG tính là chưa đọc: đọc lại là một lượt AI phải trả tiền, để người dùng
+  // tự bấm «Quét lại» ở dải vàng trên ảnh chứ nút chính không mời
+  const unread = sheets.filter((x) => (x.status ?? "ready") === "ready" && !x.scanned && !store[x.id]?.blocks?.length).map((x) => x.id);
+  const unreadTicked = unread.filter((id) => ticked.has(id));
+  const toScan = unreadTicked.length ? unreadTicked : unread;
+  const nextStep: NextStep = quickOpen || (imgEditing && pane === "image")
+    ? null
+    : scanning
+      ? { kind: "scanning", done: progress?.done ?? 0, total: progress?.total ?? 0, stopping, canStop: !!jobId, note: hintText, onStop: () => void stopScan() }
+      : toScan.length > 0
+        ? { kind: "scan", n: toScan.length, note: hintText, onGo: () => void requestScan(toScan) }
+        : totalNeed > 0
+          ? {
+              kind: "review",
+              n: totalNeed,
+              onGo: () => {
+                setPane("result");
+                setQuickOpen(true);
+              },
+            }
+          : totalRows > 0
+            ? { kind: "export", onGo: () => setShowExport(true) }
+            : null;
+
+  /* Tên hồ sơ (cũng là tên file xuất): máy tính nằm ở chân bảng, màn hẹp nằm đầu khung danh sách trang. */
+  const nameField = (
+    <input
+      value={ws?.book_name ?? ""}
+      onChange={(e) =>
+        setWs((p) => (p ? { ...p, book_name: e.target.value } : p))
+      }
+      onBlur={(e) => ws && void renameBook(ws.id, e.target.value)}
+      /* Ô này có mặt từ lúc trang vừa dựng, TRƯỚC khi hồ sơ nạp xong: gõ lúc đó thì chữ bị bỏ âm thầm (không
+         có hồ sơ để ghi vào) — mạng chậm là gặp. Khoá tới khi có hồ sơ. */
+      disabled={!ws}
+      placeholder={t.bookNamePlaceholder}
+      aria-label={t.bookNamePlaceholder}
+      className="field min-h-[calc(34px*var(--fs))] w-auto min-w-0 flex-[0_1_220px] text-t13 max-lg:min-h-11 max-lg:flex-1 max-lg:text-t16"
+    />
+  );
 
   // Chưa biết ai đang đăng nhập thì chưa vẽ bàn làm việc — nếu vẽ, người dùng
   // thấy giao diện rỗng loé lên một nhịp rồi mới bị đá sang /login.
@@ -1616,7 +1689,11 @@ export default function Workbench() {
             pane === "list" ? `flex ${firstRun ? "flex-none" : "flex-1"}` : "hidden"
           }`}
         >
-          <div data-tour="drop" className="flex h-11 flex-none items-center border-b border-rule pl-3.5 pr-2.5">
+          <div
+            data-tour="drop"
+            className={`flex h-12 flex-none items-center gap-2 border-b border-rule pl-3.5 pr-2.5 max-lg:h-auto max-lg:flex-col max-lg:items-stretch max-lg:p-3 ${firstRun ? "max-lg:hidden" : ""}`}
+          >
+            {narrow && <div className="flex">{nameField}</div>}
             <DropZone busy={false} onFiles={(f) => void upload(f)} inputRef={fileInput} />
           </div>
 
@@ -1673,6 +1750,8 @@ export default function Workbench() {
                 </button>
               )}
             </div>
+            {/* Màn hẹp: nút quét nằm ở thanh «việc kế tiếp» dưới đáy (PhoneDock), không vẽ hai nút cùng việc */}
+            {!narrow && (
             <div className="flex gap-1.5">
             <button
               data-tour="scan"
@@ -1705,8 +1784,9 @@ export default function Workbench() {
               </button>
             )}
             </div>
+            )}
             {/* Chỉ chiếm chỗ khi có gì để nói */}
-            {hintText && (
+            {hintText && !narrow && (
               <p data-testid="scan-hint" aria-live="polite" className="mt-1.5 text-t12 leading-snug text-ink2 [overflow-wrap:anywhere]">
                 {hintText}
               </p>
@@ -1738,10 +1818,9 @@ export default function Workbench() {
               onToggleRange={toggleRange}
               onActivate={(id) => {
                 setActive(id);
-                // Trên điện thoại: chọn mặt sổ xong là muốn xem/chỉnh nó ngay,
-                // không phải tự đi tìm thẻ「Chỉnh ảnh」. Máy rộng thì cả ba
-                // khung cùng hiện nên dòng này không đổi gì.
-                setPane("image");
+                // Màn hẹp: mặt đã có bảng thì mở bảng, chưa quét thì mở ảnh để xem / chỉnh trước khi quét.
+                // Máy rộng thì cả ba khung cùng hiện nên dòng này không đổi gì.
+                setPane(store[id]?.blocks?.length ? "result" : "image");
               }}
               onRename={(id, name) =>
                 ws && void guard(() => renameSheet(ws.id, id, name))
@@ -1761,10 +1840,7 @@ export default function Workbench() {
 
           <div className={`flex-none border-t border-rule py-2 pl-3.5 pr-2.5 text-t12 leading-snug text-ink2 ${firstRun ? "max-lg:hidden" : ""}`}>
             {/* Màn hình cảm ứng: tổng số đã có ở thanh trạng thái, còn phím Shift thì không có */}
-            <div className="flex flex-wrap justify-between gap-x-2 max-lg:hidden">
-              <span className="tnum">{t.totalSheets(sheets.length)}</span>
-              <span className="text-ink3">{t.shiftHint}</span>
-            </div>
+            <p className="text-ink3 max-lg:hidden">{t.shiftHint}</p>
             {/* Công tắc tự xoay & cắt gọn — bật sẵn */}
             <div className="mt-2 flex items-start gap-2 max-lg:mt-0" title={t.autoPrepToggleHint}>
               <Tick
@@ -1798,7 +1874,7 @@ export default function Workbench() {
                sổ thế nào. Quét ảnh mẫu không gọi model nên không tốn lượt và không cần đưa sổ của mình lên. */
             <BenchDrop
               busy={busy}
-              onPick={() => fileInput.current?.click()}
+              onPick={(camera) => openPicker(fileInput.current, camera)}
               onSample={() => {
                 if (!ws) return;
                 void (async () => {
@@ -1841,15 +1917,22 @@ export default function Workbench() {
               const i = sheets.findIndex((s) => s.id === active);
               return i < 0 ? [] : [sheets[i - 1], sheets[i + 1]].filter(Boolean);
             })()}
+            place={activeSheet ? { n: sheets.indexOf(activeSheet) + 1, total: sheets.length } : undefined}
+            onStep={(d) => {
+              const to = sheets[sheets.findIndex((x) => x.id === active) + d];
+              if (to) setActive(to.id);
+            }}
             busy={busy}
             scanning={scanning}
             scanBeam={!!active && states[active] === "scanning"}
             onRotate={(deg) =>
               ws && active && void guard(() => rotateSheets(ws.id, editTarget(), deg))
             }
-            onAdjust={async (a) =>
-              !!ws && !!active && (await guard(() => adjustSheets(ws.id, editTarget(), a)))
-            }
+            onAdjust={async (a) => {
+              if (!ws || !active || !(await guard(() => adjustSheets(ws.id, editTarget(), a)))) return false;
+              setToast({ id: Date.now(), text: t.adjustDone, actions: [] });    // bảng chỉnh tự đóng nên phải nói là đã xong
+              return true;
+            }}
             onCrop={(box) =>
               ws && active && void guard(() => cropSheet(ws.id, editTarget(), box))
             }
@@ -1906,6 +1989,7 @@ export default function Workbench() {
               setPendingReveal({ ...ref });
             }}
             onOpenTable={() => setPane("result")}
+            onEditing={setImgEditing}
           />
           )}
         </section>
@@ -2001,21 +2085,10 @@ export default function Workbench() {
               selected={selRow}
               onSelectRow={sSelectRow}
               onHoverRow={sHoverRow}
-              footer={
-                <input
-                  value={ws?.book_name ?? ""}
-                  onChange={(e) =>
-                    setWs((p) => (p ? { ...p, book_name: e.target.value } : p))
-                  }
-                  onBlur={(e) => ws && void renameBook(ws.id, e.target.value)}
-                  /* Ô này có mặt từ lúc trang vừa dựng, TRƯỚC khi hồ sơ nạp xong: gõ lúc đó thì chữ bị bỏ âm thầm (không
-                     có hồ sơ để ghi vào) — mạng chậm là gặp. Khoá tới khi có hồ sơ. */
-                  disabled={!ws}
-                  placeholder={t.bookNamePlaceholder}
-                  aria-label={t.bookNamePlaceholder}
-                  className="field min-h-[calc(34px*var(--fs))] w-auto min-w-0 flex-[0_1_220px] text-t13 max-lg:min-h-10 max-lg:flex-1"
-                />
-              }
+              onOpenRow={sOpenRow}
+              onStepSheet={setActive}
+              /* Màn hẹp: tên hồ sơ sửa ở khung danh sách trang, để bảng được thêm một hàng */
+              footer={narrow ? null : nameField}
               fixBar={
                 fixBar && !quickOpen ? (
                   <FixBar
@@ -2035,7 +2108,7 @@ export default function Workbench() {
             />
             )}
           </div>
-
+          <CaveatLine />
         </section>
       </div>
 
@@ -2076,31 +2149,46 @@ export default function Workbench() {
       {/* Giới hạn công cụ — không bao giờ giấu (WEB_PLAN §7.4-5) */}
       <StatusBar pages={sheets.length} rows={totalRows} />
 
-      {/* Ba thẻ chuyển khung — CHỈ trên màn hình hẹp (điện thoại, tablet dọc).
-          Kèm số đếm để biết đang có bao nhiêu mặt sổ / bao nhiêu dòng kết quả
-          mà không phải chuyển qua chuyển lại. */}
-      <nav className="flex flex-none border-t border-rule bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {(
-          [
-            { id: "list", label: t.paneSheets, n: sheets.length },
-            { id: "image", label: t.paneImage, n: 0 },
-            { id: "result", label: t.paneResult, n: Object.keys(store).length },
-          ] as const
-        ).map((p) => (
-          <button
-            key={p.id}
-            onClick={() => setPane(p.id)}
-            aria-current={pane === p.id}
-            className={`relative flex h-11 flex-1 items-center justify-center gap-1.5 text-t13 transition-colors ${
-              pane === p.id ? "font-bold text-accent" : "text-ink2 active:bg-card2"
-            }`}
-          >
-            {pane === p.id && <span aria-hidden className="absolute inset-x-0 -top-px h-0.5 bg-accent" />}
-            {p.label}
-            {p.n > 0 && <span className="tnum text-t12 font-normal text-ink3">{p.n}</span>}
-          </button>
-        ))}
-      </nav>
+      {narrow && (
+        <PhoneDock
+          pane={pane}
+          onPane={setPane}
+          sheets={sheets.length}
+          need={totalNeed}
+          tabs={!firstRun || pane !== "list"}
+          step={nextStep}
+        />
+      )}
+
+      {rowSheet && ws && !quickOpen && (
+        <RowSheet
+          wsId={ws.id}
+          sheets={sheets}
+          store={store}
+          bands={bands}
+          bandsSheet={active}
+          bandsState={bands ? "ready" : mappedRows?.key === rowMapKey ? "unavailable" : "loading"}
+          at={rowSheet}
+          onMove={sOpenRow}
+          onEdit={editCell}
+          onFix={applyFixAt}
+          onAcceptSug={acceptSuggestion}
+          onConfirm={toggleReviewed}
+          onDelete={(ref) => {
+            setRowSheet(null);
+            deleteRow(ref);
+          }}
+          onAdd={(ref) => {
+            addRow(ref);
+            setRowSheet({ ...ref, row: ref.row + 1 });
+          }}
+          onShowImage={() => {
+            setRowSheet(null);
+            setPane("image");
+          }}
+          onClose={() => setRowSheet(null)}
+        />
+      )}
 
       {dupOpen && ws && sheets.some((x) => x.id === dupOpen.a) && sheets.some((x) => x.id === dupOpen.b) && (
         <DupCompare

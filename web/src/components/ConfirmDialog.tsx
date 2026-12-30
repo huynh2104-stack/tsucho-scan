@@ -56,7 +56,7 @@ export default function ConfirmDialog({
   return (
     <DialogFrame role="alertdialog" labelledBy="cf-title" onClose={onCancel} maxWidth={440}>
       <div className="dlg-head">
-        <h2 id="cf-title" className="min-w-0 text-t16 font-bold">
+        <h2 id="cf-title" className="min-w-0 font-disp text-t18 font-semibold">
           {title}
         </h2>
       </div>
@@ -68,7 +68,7 @@ export default function ConfirmDialog({
         <button ref={cancelRef} type="button" onClick={onCancel} className="btn btn-quiet">
           {t.cancel}
         </button>
-        <button ref={confirmRef} type="button" onClick={onConfirm} className={`btn ${danger ? "btn-danger-solid" : "btn-primary"}`}>
+        <button ref={confirmRef} type="button" onClick={onConfirm} className={`btn ${danger ? "btn-danger-solid" : "btn-ink"}`}>
           {confirmLabel}
         </button>
       </div>

@@ -170,7 +170,7 @@ export default function Menu({
                     close(true);
                     en.onSelect();
                   }}
-                  className="flex min-h-[calc(34px*var(--fs))] w-full cursor-pointer items-center gap-2.5 rounded-[2px] px-2.5 text-left text-t14 outline-offset-[-2px] transition-colors duration-100 hover:bg-card2 focus:bg-card2 active:bg-card3 max-sm:min-h-10"
+                  className="flex min-h-[calc(34px*var(--fs))] w-full cursor-pointer items-center gap-2.5 rounded-[2px] px-2.5 text-left text-t14 outline-offset-[-2px] transition-colors duration-100 hover:bg-card2 focus:bg-card2 active:bg-card3 max-sm:min-h-11"
                 >
                   {en.icon && <span className="flex flex-none text-ink2">{en.icon}</span>}
                   <span className="min-w-0 flex-1 truncate">{en.text}</span>

@@ -4,6 +4,8 @@
 xích lại gần nhau. Xoay ảnh không cứu được vì đó là biến dạng phối cảnh.
 """
 
+import json
+
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
@@ -182,3 +184,71 @@ def test_doi_dung_bon_goc(ws):
     sheet = them(ws, ke_o())
     with pytest.raises(ValueError, match="4 góc"):
         workspace.perspective(ws, sheet, [(0, 0), (1, 0), (1, 1)])
+
+
+# ── Cờ «đã đọc» đi theo ẢNH, không theo thao tác ─────────────────────────
+
+def _anh_chup() -> bytes:
+    """Ảnh JPEG có thẻ EXIF hướng chụp + dpi, như ảnh điện thoại thật."""
+    import io
+
+    img = ke_o()
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90, exif=exif, dpi=(72, 72))
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("ten", ["anh.png", "anh.jpg"])
+def test_xoay_di_xoay_ve_thi_van_la_da_doc(ws, ten):
+    if ten.endswith("jpg"):
+        sheet = workspace.add_upload(ws, ten, _anh_chup())[0]
+    else:
+        sheet = them(ws, ke_o())
+    sheet.mark_scanned()
+    workspace.rotate(ws, sheet, 90)
+    assert not sheet.scanned, "đang nằm ngang thì chưa khớp với bảng"
+    workspace.rotate(ws, sheet, 270)
+    assert sheet.scanned, "về đúng ảnh đã đọc thì không bắt quét lại"
+    workspace.adjust(ws, sheet, brightness=1.3)
+    assert not sheet.scanned
+    workspace.undo(ws, sheet)
+    assert sheet.scanned
+
+
+def test_ho_so_cu_chua_co_dau_anh(ws):
+    """Hồ sơ lưu trước khi có `scanned_sha` vẫn được hưởng: cờ đã đọc = ảnh chưa đổi từ lúc đọc."""
+    sheet = them(ws, ke_o())
+    cu = workspace.Sheet(id="x", name="n", origin="o", sha256=sheet.sha256, scanned=True)
+    assert cu.scanned_sha == sheet.sha256
+    chua = workspace.Sheet(id="y", name="n", origin="o", sha256=sheet.sha256)
+    chua.match_scanned()
+    assert not chua.scanned, "chưa đọc lần nào thì không tự thành đã đọc"
+
+
+def test_ban_app_cu_van_doc_duoc_ho_so_ban_moi_ghi(ws):
+    """Lên bản mới rồi quay về bản cũ: mặt sổ không được có khoá lạ, và nhớ ảnh đã đọc qua lần khởi động lại."""
+    sheet = them(ws, ke_o())
+    sheet.mark_scanned()
+    workspace.rotate(ws, sheet, 90)
+    ws.save()
+    meta = ws.dir() / "meta.json"
+    raw = json.loads(meta.read_text(encoding="utf-8"))
+    assert "scanned_sha" not in raw["sheets"][0]
+
+    raw["sheets"][0]["khoa_cua_ban_sau_nay"] = 1
+    meta.write_text(json.dumps(raw), encoding="utf-8")
+    workspace._cache.clear()
+    lai = workspace.load(ws.id)
+    assert not lai.sheets[0].scanned
+    workspace.rotate(lai, lai.sheets[0], 270)
+    assert lai.sheets[0].scanned
+
+
+def test_hoan_tac_nan_tra_ca_co_da_nan(ws):
+    """Còn sót cờ `warped` thì lần quét sau gửi bản nén lại thay vì file gốc → trượt cache, mất tiền oan."""
+    sheet = them(ws, ke_o())
+    workspace.perspective(ws, sheet, [(0.2, 0.1), (0.8, 0.1), (1, 1), (0, 1)])
+    workspace.undo(ws, sheet)
+    assert not sheet.warped and not sheet.edited()

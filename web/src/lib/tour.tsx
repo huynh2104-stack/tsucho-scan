@@ -67,6 +67,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       },
       startIfFirstTime: () => {
         if (!key) return;
+        // Màn hẹp: màn đầu đã tự nói phải làm gì (chụp / chọn file / sổ mẫu), và mỗi lúc chỉ mở một khung nên 8 bước chỉ làm người ta
+        // bấm bỏ qua. Không ghi là đã xem: mở trên máy tính thì vẫn được mời; cần thì mở ở Menu.
+        if (window.matchMedia("(max-width: 1023.98px)").matches) return;
         let seen = false;
         try {
           seen = localStorage.getItem(key) === "1";

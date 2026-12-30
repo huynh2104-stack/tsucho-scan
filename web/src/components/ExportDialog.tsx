@@ -142,7 +142,7 @@ export default function ExportDialog({
     <DialogFrame labelledBy="exp-title" onClose={onCancel} maxWidth={640}>
       <div className="dlg-head">
         <div className="min-w-0">
-          <h2 id="exp-title" className="text-t16 font-bold">
+          <h2 id="exp-title" className="font-disp text-t18 font-semibold">
             {t.exportTitle}
           </h2>
           <p className="mt-0.5 text-t13 font-normal leading-[1.5] text-ink2">{t.exportSubtitle}</p>

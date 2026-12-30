@@ -1347,14 +1347,16 @@ def _warm_words(ws_id: str, sheets: list) -> None:
         imgjobs.submit(rowanchors.warm, s.dir(ws_id) / "current.png", s.sha256, low=True)
 
 
-def _unmark_scanned(ws_id: str, ids: set[str]) -> None:
+def _unmark_scanned(ws_id: str, before: dict[str, str]) -> None:
+    """Mặt không đọc được: trả lại dấu ảnh của lần đọc TRƯỚC (`before`: id → sha), vì bảng vẫn là kết quả lần đó."""
     with workspace.locked(ws_id):
         ws = workspace.load(ws_id)
-        if ws is None or not ids:
+        if ws is None or not before:
             return                      # hồ sơ đã bị xoá trong lúc quét
         for s in ws.sheets:
-            if s.id in ids:
-                s.scanned = False
+            if s.id in before:
+                s.scanned_sha = before[s.id]
+                s.match_scanned()
         ws.save()
 
 
@@ -1396,15 +1398,15 @@ def start_scan(ws_id: str, user: CurrentUser, request: Request, body: dict = Bod
                 job.after.append(lambda ws_id=ws.id, sheets=list(sheets): _warm_words(ws_id, sheets))
             # Cờ "đã quét" đặt ngay bên dưới, TRƯỚC khi quét xong (người dùng chỉnh ảnh giữa chừng thì nó tự tắt).
             # Mặt nào rốt cuộc không đọc được thì gỡ cờ, trừ mặt vốn đã quét từ trước: kết quả cũ vẫn khớp ảnh.
-            fresh = {s.id for s in sheets if not s.scanned}
-            job.on_unread = lambda ids, ws_id=ws.id: _unmark_scanned(ws_id, fresh.intersection(ids))
+            fresh = {s.id: s.scanned_sha for s in sheets if not s.scanned}
+            job.on_unread = lambda ids, ws_id=ws.id: _unmark_scanned(ws_id, {i: fresh[i] for i in ids if i in fresh})
             jobs.start(job, use_cache=not no_cache)
         except BaseException:
             if giu:
                 quota.refund(keys, real, day)
             raise
         for s in sheets:
-            s.scanned = True
+            s.mark_scanned()
         ws.save()
         return jobs.to_json(job)
 
@@ -1677,9 +1679,10 @@ if WEB_DIR.is_dir():
         name="next-assets",
     )
 
-    @app.get("/{path:path}", include_in_schema=False)
+    # HEAD: Next hỏi trước bằng HEAD rồi mới tải trước trang kế; từ chối (405) thì chuyển trang nào cũng phải chờ mạng.
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def web_page(path: str):
-        """Trả file tĩnh, không có thì trả trang chủ (kiểu ứng dụng một trang).
+        """Trả file tĩnh, không có thì trả trang 404 của giao diện.
 
         KHÔNG cần đăng nhập — phải với tới được trang /login thì mới đăng nhập
         được. Dữ liệu sổ vẫn nằm sau /api/... và vẫn đòi đăng nhập như cũ.
@@ -1701,4 +1704,12 @@ if WEB_DIR.is_dir():
                 return FileResponse(target)
             if (target / "index.html").is_file():
                 return FileResponse(target / "index.html")
-        return FileResponse(WEB_DIR / "index.html")
+            # Dữ liệu tải trước của Next: trình duyệt hỏi `__next.cases.__PAGE__.txt`, còn bản dựng trên Windows lại ghi
+            # thành thư mục `__next.cases/__PAGE__.txt`. Tách theo dấu chấm nên không thể sinh ra "..".
+            if target.name.startswith("__next.") and target.name.endswith(".txt"):
+                split = target.parent / ("__next." + "/".join(target.name[7:-4].split(".")) + ".txt")
+                if split.is_file():
+                    return FileResponse(split)
+        # Trước đây trả trang chủ với mã 200: gõ sai địa chỉ thì tưởng mất dữ liệu, máy tìm kiếm thì lưu cả địa chỉ ma
+        lost = WEB_DIR / "404.html"
+        return FileResponse(lost, status_code=404) if lost.is_file() else FileResponse(WEB_DIR / "index.html")

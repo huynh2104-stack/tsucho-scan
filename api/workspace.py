@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 import fitz  # PyMuPDF — render trang PDF thành ảnh
@@ -63,6 +63,7 @@ class Sheet:
     adjusted: bool = False       # đã kéo sáng / tương phản
     warped: bool = False         # đã nắn phối cảnh (kéo 4 góc / thanh dọc-ngang)
     scanned: bool = False
+    scanned_sha: str = ""        # sha256 của ảnh LÚC ĐỌC: xoay đi rồi xoay về đúng ảnh đó thì kết quả lại khớp
     width: int = 0
     height: int = 0
     source_ext: str = ".png"     # đuôi của bản gốc chưa qua chỉnh sửa
@@ -73,6 +74,19 @@ class Sheet:
     error: str = ""              # MÃ lỗi khi status == "failed" (giao diện tự dịch)
     auto: dict | None = None     # việc máy đã tự làm khi nhập (xem `autoprep.Plan.as_record`)
     exif_fixed: bool = False     # ảnh đã được xoay theo thẻ EXIF của file gốc
+
+    def __post_init__(self) -> None:
+        # Hồ sơ lưu từ trước khi có `scanned_sha`: đang mang cờ "đã đọc" nghĩa là ảnh chưa đổi từ lúc đọc
+        if self.scanned and not self.scanned_sha:
+            self.scanned_sha = self.sha256
+
+    def mark_scanned(self) -> None:
+        self.scanned = True
+        self.scanned_sha = self.sha256
+
+    def match_scanned(self) -> None:
+        """Cờ "đã đọc" chỉ đúng khi ảnh đang hiển thị CHÍNH LÀ ảnh đã đem đọc."""
+        self.scanned = bool(self.scanned_sha) and self.sha256 == self.scanned_sha
 
     def dir(self, ws_id: str) -> Path:
         return WS_DIR / ws_id / self.id
@@ -142,6 +156,10 @@ class Workspace:
             self.dir().mkdir(parents=True, exist_ok=True)
             with _SAVE_LOCK:
                 self.updated_at = time.time()
+                # `scanned_sha` để NGOÀI từng mặt sổ: bản app cũ gặp khoá lạ trong mặt sổ là không mở được hồ sơ nào,
+                # còn khoá lạ ở ngoài thì nó bỏ qua. Nhờ vậy lên bản mới rồi vẫn quay về bản cũ được.
+                sheets = [asdict(s) for s in self.sheets]
+                scanned_sha = {s["id"]: sha for s in sheets if (sha := s.pop("scanned_sha"))}
                 text = json.dumps(
                     {
                         "id": self.id,
@@ -151,7 +169,8 @@ class Workspace:
                         "archived": self.archived,
                         "owner": self.owner,
                         "dup_ok": self.dup_ok,
-                        "sheets": [asdict(s) for s in self.sheets],
+                        "sheets": sheets,
+                        "scanned_sha": scanned_sha,
                     },
                     ensure_ascii=False,
                 )
@@ -232,6 +251,8 @@ def load(ws_id: str) -> Workspace | None:
     if not meta.is_file():
         return None
     raw = json.loads(meta.read_text(encoding="utf-8"))
+    known = {f.name for f in fields(Sheet)}      # khoá do bản app mới hơn ghi thì bỏ qua, đừng làm hỏng cả hồ sơ
+    scanned_sha = raw.get("scanned_sha") or {}
     ws = Workspace(
         id=raw["id"],
         book_name=raw.get("book_name", ""),
@@ -240,7 +261,10 @@ def load(ws_id: str) -> Workspace | None:
         updated_at=raw.get("updated_at", raw.get("created_at", time.time())),
         archived=bool(raw.get("archived", False)),
         dup_ok=[list(p) for p in raw.get("dup_ok", []) if isinstance(p, list) and len(p) == 2],
-        sheets=[Sheet(**s) for s in raw.get("sheets", [])],
+        sheets=[
+            Sheet(**{"scanned_sha": scanned_sha.get(s.get("id"), ""), **{k: v for k, v in s.items() if k in known}})
+            for s in raw.get("sheets", [])
+        ],
     )
     # Máy chủ tắt giữa chừng lúc đang xử lý nền: việc đó không còn ai làm tiếp, để nguyên
     # trạng thái "đang xử lý" thì thanh tiến độ quay mãi. Đánh dấu hỏng để người dùng tải lại.
@@ -530,7 +554,7 @@ def auto_apply(
     sheet.rotation = round((sheet.rotation + rotate_cw) % 360, 1)
     sheet.cropped = sheet.cropped or cropped
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
 
 def autoprep_sheets(ws_id: str, sheet_ids: list[str]) -> None:
@@ -802,6 +826,7 @@ def _snapshot(ws: Workspace, sheet: Sheet) -> None:
         "rotation": sheet.rotation,
         "cropped": sheet.cropped,
         "adjusted": sheet.adjusted,
+        "warped": sheet.warped,
         "width": sheet.width,
         "height": sheet.height,
         "sha256": sheet.sha256,
@@ -825,8 +850,9 @@ def undo(ws: Workspace, sheet: Sheet) -> None:
     sheet.rotation = snap.get("rotation", 0)
     sheet.cropped = bool(snap.get("cropped"))
     sheet.adjusted = bool(snap.get("adjusted"))
+    sheet.warped = bool(snap.get("warped"))
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
     sheet.auto = None                    # ảnh không còn là bản máy đã chỉnh
     sheet.undo = None                    # chỉ hoàn tác được một bước
     prev.unlink(missing_ok=True)
@@ -843,7 +869,7 @@ def rotate(ws: Workspace, sheet: Sheet, degrees_cw: int, snapshot: bool = True) 
     _regen_current(ws, sheet, img.rotate(-degrees_cw, expand=True))
     sheet.rotation = round((sheet.rotation + degrees_cw) % 360, 1)
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False       # ảnh đổi thì kết quả cũ không còn đúng
+    sheet.match_scanned()       # ảnh đổi thì kết quả cũ không còn đúng (trừ khi xoay về đúng ảnh đã đọc)
 
 
 def adjust(
@@ -880,7 +906,7 @@ def adjust(
     sheet.rotation = round((sheet.rotation + fine_deg) % 360, 1)
     sheet.adjusted = True
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
 
 def crop(ws: Workspace, sheet: Sheet, box: tuple[float, float, float, float],
@@ -904,7 +930,7 @@ def crop(ws: Workspace, sheet: Sheet, box: tuple[float, float, float, float],
     _regen_current(ws, sheet, img.crop(px))
     sheet.cropped = True
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
 
 def _perspective_coeffs(
@@ -1054,7 +1080,7 @@ def perspective(
     _regen_current(ws, sheet, out)
     sheet.warped = True
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
 
 def reset_sheet(ws: Workspace, sheet: Sheet) -> None:
@@ -1069,7 +1095,7 @@ def reset_sheet(ws: Workspace, sheet: Sheet) -> None:
     sheet.adjusted = False
     sheet.warped = False
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
 
 def split_at(ws: Workspace, sheet: Sheet, x_ratio: float) -> Sheet:
@@ -1112,7 +1138,7 @@ def split_at(ws: Workspace, sheet: Sheet, x_ratio: float) -> Sheet:
     sheet.name = _unique_name(ws, f"{sheet.name} L", sheet.page)
     sheet.cropped = True
     sheet.sha256 = _hash_current(ws, sheet)
-    sheet.scanned = False
+    sheet.match_scanned()
 
     mark_duplicates(ws)
     return new

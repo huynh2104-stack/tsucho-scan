@@ -17,10 +17,11 @@ import RowStrip from "@/components/RowStrip";
 import { Rows } from "@/components/ui/icons";
 import type { RowBands, Sheet } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useNarrow } from "@/lib/media";
 import { STRIP_COL_PX } from "@/lib/quickreview";
 
 /** Chiều cao nội dung trước khi từng vẽ dải nào (px): cỡ của dải hai khúc thường gặp, để lần chọn dòng đầu không làm khung ảnh nhảy. */
-const FIRST_H = 144;
+const FIRST_H = 96;
 
 export default function RowLoupe({
   wsId,
@@ -43,6 +44,8 @@ export default function RowLoupe({
   onOpenTable?: () => void;
 }) {
   const { t } = useT();
+  // Màn hẹp: kính lúp chỉ có mặt khi đã chọn dòng nên không cần giữ chỗ trước
+  const narrow = useNarrow();
   const inner = useRef<HTMLDivElement>(null);
   const stripBox = useRef<HTMLDivElement>(null);
   const [colPx, setColPx] = useState(STRIP_COL_PX);
@@ -100,13 +103,13 @@ export default function RowLoupe({
       <div className="mb-1 flex items-center gap-2 text-t12 text-shellink2">
         <span className="min-w-0 flex-1 truncate font-bold">{peeking ? t.loupePeek : t.loupeTitle}</span>
         {onOpenTable && (
-          <button type="button" onClick={onOpenTable} className="btn btn-ghost btn-sm flex-none gap-1 lg:hidden">
+          <button type="button" onClick={onOpenTable} className="btn btn-ghost btn-sm -my-1 min-h-11 flex-none gap-1 lg:hidden">
             <Rows size={14} />
             {t.openInTable}
           </button>
         )}
       </div>
-      <div ref={inner} style={{ minHeight: lastH }} className="relative">
+      <div ref={inner} style={{ minHeight: narrow ? 0 : lastH }} className="relative">
         {strip ? (
           <div ref={stripBox}>
             <RowStrip

@@ -9,7 +9,7 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-export type CurrentCase = { id: string; name: string; archived: boolean };
+export type CurrentCase = { id: string; name: string; archived: boolean; createdAt?: number };
 
 type Ctx = {
   current: CurrentCase | null;

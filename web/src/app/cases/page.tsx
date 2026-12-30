@@ -27,13 +27,14 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { caseKey } from "@/lib/case";
+import { caseTitle } from "@/lib/casename";
 import { caseStatus, countByTab, visibleCases } from "@/lib/cases";
 import { useT } from "@/lib/i18n";
 
 const LOCALE = { vi: "vi-VN", en: "en-US", ja: "ja-JP" } as const;
 
 /* Nút phụ của một dòng: 28px cho chuột, 40px cho ngón tay */
-const ROW_ICON = "btn btn-ghost btn-sm btn-icon max-sm:h-10 max-sm:w-10";
+const ROW_ICON = "btn btn-ghost btn-sm btn-icon max-lg:h-11 max-lg:w-11";
 
 export default function CasesPage() {
   const { t, lang } = useT();
@@ -191,7 +192,7 @@ export default function CasesPage() {
     <div className="thin-scroll min-h-0 flex-1 overflow-y-auto bg-page">
       <div className="mx-auto flex w-full max-w-[1344px] flex-col px-4 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="min-w-0 text-t22 font-bold">{t.casesTitle}</h1>
+          <h1 className="min-w-0 font-disp text-t24 font-semibold">{t.casesTitle}</h1>
           <button type="button" data-testid="case-new" onClick={openNew} className="btn btn-primary flex-none max-sm:min-h-10">
             <Plus size={16} weight="bold" aria-hidden />
             {t.casesNew}
@@ -239,7 +240,7 @@ export default function CasesPage() {
           <div className="py-10">
             {firstRun ? (
               <>
-                <p className="text-t16 font-bold">{t.casesEmpty}</p>
+                <p className="font-disp text-t20 font-semibold">{t.casesEmpty}</p>
                 <p className="mt-2 max-w-[62ch] text-t14 leading-[1.75] text-ink2">{t.casesSubtitle}</p>
                 <button type="button" onClick={openNew} className="btn btn-primary mt-5">
                   <Plus size={16} weight="bold" aria-hidden />
@@ -255,8 +256,8 @@ export default function CasesPage() {
         {(loading || shown.length > 0) && (
           <div className="mt-4">
             {/* Một bảng thật, kẻ thẳng trên nền trang như tờ biểu mẫu, không có khung thẻ; màn hẹp thì mỗi dòng tự xếp lại thành lưới, bốn cột số dồn xuống dưới tên */}
-            <table className="w-full border-collapse max-sm:block">
-              <thead className="max-sm:hidden">
+            <table className="w-full border-collapse max-lg:block">
+              <thead className="max-lg:hidden">
                 <tr className="bg-head text-headink">
                   <th scope="col" className={`${headCell} text-left`}>
                     {t.casesColName}
@@ -279,14 +280,14 @@ export default function CasesPage() {
                   </td>
                 </tr>
               </thead>
-              <tbody className="max-sm:block">
+              <tbody className="max-lg:block">
                 {loading &&
                   [0, 1, 2].map((i) => (
-                    <tr key={i} className="border-b border-rule max-sm:block">
-                      <td className="h-[calc(52px*var(--fs))] w-full max-w-0 px-4 max-sm:block max-sm:h-auto max-sm:w-auto max-sm:max-w-none max-sm:py-5">
+                    <tr key={i} className="border-b border-rule max-lg:block">
+                      <td className="h-[calc(52px*var(--fs))] w-full max-w-0 px-4 max-lg:block max-lg:h-auto max-lg:w-auto max-lg:max-w-none max-lg:py-5">
                         <span className="skeleton block h-3 w-2/5 rounded-[2px]" />
                       </td>
-                      <td colSpan={5} className="max-sm:hidden" />
+                      <td colSpan={5} className="max-lg:hidden" />
                     </tr>
                   ))}
                 {shown.map((c) => {
@@ -300,9 +301,9 @@ export default function CasesPage() {
                         pressedWhileEditing.current = editing !== null;
                       }}
                       onClick={(e) => rowClick(e, c)}
-                      className="cursor-pointer border-b border-rule transition-colors duration-100 hover:bg-card focus-within:bg-card max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3"
+                      className="cursor-pointer border-b border-rule transition-colors duration-100 hover:bg-card focus-within:bg-card max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:py-3"
                     >
-                      <td className="h-[calc(52px*var(--fs))] w-full max-w-0 px-4 max-sm:col-span-2 max-sm:block max-sm:h-auto max-sm:w-auto max-sm:max-w-none max-sm:p-0">
+                      <td className="h-[calc(52px*var(--fs))] w-full max-w-0 px-4 max-lg:col-span-2 max-lg:block max-lg:h-auto max-lg:w-auto max-lg:max-w-none max-lg:p-0">
                         <div className="flex min-w-0 items-center gap-2">
                           {editing === c.id ? (
                             <input
@@ -329,19 +330,19 @@ export default function CasesPage() {
                               data-testid="case-name"
                               className="min-w-0 truncate text-t15 font-bold"
                             >
-                              {c.book_name || <span className="font-normal text-ink3">{t.casesUntitled}</span>}
+                              {c.book_name?.trim() || <span className="text-ink2">{caseTitle(t, null, c.created_at)}</span>}
                             </span>
                           )}
                           {c.id === currentId && <span className="tag flex-none">{t.casesCurrent}</span>}
                         </div>
                       </td>
                       {/* Màn hẹp không còn cột nào cho ba số này: gộp thành một dòng dưới tên */}
-                      <td className="tnum hidden text-t12 text-ink3 max-sm:block">
+                      <td className="tnum hidden text-t12 text-ink3 max-lg:block">
                         {t.casesSheets(c.sheets)} · {t.casesRows(c.rows)} · {fmt(c.updated_at)}
                       </td>
-                      <td className="num px-4 text-right text-t14 text-ink2 max-sm:hidden">{c.sheets}</td>
-                      <td className="num px-4 text-right text-t14 text-ink2 max-sm:hidden">{c.rows}</td>
-                      <td className="px-4 whitespace-nowrap max-sm:block max-sm:p-0">
+                      <td className="num px-4 text-right text-t14 text-ink2 max-lg:hidden">{c.sheets}</td>
+                      <td className="num px-4 text-right text-t14 text-ink2 max-lg:hidden">{c.rows}</td>
+                      <td className="px-4 whitespace-nowrap max-lg:block max-lg:p-0">
                         {st.kind === "empty" && <span className="text-t13 text-ink3">{t.casesNoResult}</span>}
                         {st.kind === "done" && (
                           <span data-testid="case-status" className="tag tag-ok">
@@ -354,12 +355,12 @@ export default function CasesPage() {
                           </span>
                         )}
                       </td>
-                      <td title={t.casesCreated(fmt(c.created_at))} className="num px-4 text-t13 whitespace-nowrap text-ink2 max-sm:hidden">
+                      <td title={t.casesCreated(fmt(c.created_at))} className="num px-4 text-t13 whitespace-nowrap text-ink2 max-lg:hidden">
                         {fmt(c.updated_at)}
                       </td>
-                      <td className="pl-2 pr-3 max-sm:col-span-2 max-sm:block max-sm:p-0">
-                        <div className="flex items-center justify-end gap-1 max-sm:justify-between">
-                          <div className="row-acts flex items-center gap-0.5 max-sm:-ml-2">
+                      <td className="pl-2 pr-3 max-lg:col-span-2 max-lg:block max-lg:p-0">
+                        <div className="flex items-center justify-end gap-1 max-lg:justify-between">
+                          <div className="row-acts flex items-center gap-0.5 max-lg:-ml-2">
                             <button type="button" onClick={() => startRename(c)} title={t.casesRename} aria-label={t.casesRename} className={ROW_ICON}>
                               <PencilSimple size={16} aria-hidden />
                             </button>
@@ -384,7 +385,7 @@ export default function CasesPage() {
                               <Trash size={16} aria-hidden />
                             </button>
                           </div>
-                          <Link href={`/?ws=${c.id}`} data-testid="case-open" className="btn btn-ghost btn-sm no-underline max-sm:min-h-10 max-sm:px-4">
+                          <Link href={`/?ws=${c.id}`} data-testid="case-open" className="btn btn-ghost btn-sm no-underline max-lg:min-h-11 max-lg:px-4">
                             {t.casesOpen}
                           </Link>
                         </div>
@@ -409,7 +410,7 @@ export default function CasesPage() {
             className="flex min-h-0 flex-1 flex-col"
           >
             <div className="dlg-head">
-              <h2 id="newcase-title" className="text-t16 font-bold">
+              <h2 id="newcase-title" className="font-disp text-t18 font-semibold">
                 {t.casesNewTitle}
               </h2>
             </div>
@@ -441,7 +442,7 @@ export default function CasesPage() {
       <ConfirmDialog
         open={toDelete !== null}
         title={t.casesDeleteTitle}
-        message={t.casesDeleteMsg(toDelete?.book_name || t.casesUntitled)}
+        message={t.casesDeleteMsg(caseTitle(t, toDelete?.book_name, toDelete?.created_at))}
         warning={t.casesDeleteWarn}
         confirmLabel={t.casesDeleteBtn}
         danger

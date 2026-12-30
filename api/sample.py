@@ -200,7 +200,7 @@ def add_to(ws: workspace.Workspace) -> list[str]:
         workspace._write_sheet_images(ws, sheet, img)
         img.save(sheet.dir(ws.id) / "source.png")
         sheet.sha256 = workspace._hash_current(ws, sheet)
-        sheet.scanned = True
+        sheet.mark_scanned()
         ws.sheets.append(sheet)
         added.append(sheet.id)
 

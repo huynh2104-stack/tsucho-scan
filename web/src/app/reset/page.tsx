@@ -10,6 +10,7 @@ import { CheckCircle, CircleNotch, Eye, EyeSlash, WarningCircle } from "@/compon
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { checkPasswordRules, takeTokenFromUrl } from "@/lib/authnext";
+import { plainError } from "@/lib/neterr";
 import { useT } from "@/lib/i18n";
 
 export default function ResetPage() {
@@ -39,7 +40,7 @@ export default function ResetPage() {
       if (e.code === "bad_token") return t.verifyInvalid;
       if (e.code === "too_large") return t.authTooLarge;
     }
-    return e instanceof Error ? e.message : String(e);
+    return plainError(e, t.errOffline);
   }
 
   async function gui() {
@@ -72,7 +73,7 @@ export default function ResetPage() {
 
   return (
     <AuthShell>
-      <h1 className="text-t22 font-bold">{t.resetHead}</h1>
+      <h1 className="font-disp text-t22 font-semibold">{t.resetHead}</h1>
       {token === null ? null : !token ? (
         <p role="alert" className="mt-3 text-t14 leading-[1.7] text-ink2">
           {t.resetNoToken}

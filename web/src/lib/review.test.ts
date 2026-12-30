@@ -541,7 +541,7 @@ const kinds = (fixes: { kind: string }[]) => fixes.map((f) => f.kind);
 test("explainReason: lý do cần soát được giải thích bằng ba thứ tiếng, số dòng nhảy được đệm 0", () => {
   const gap = parseReasons("行番号 6→8: 1行抜けの疑い")[0];
   assert.equal(explainReason(gap, "vi"), "Số dòng nhảy 06→08: có thể sót 1 dòng");
-  assert.equal(explainReason(gap, "en"), "Row numbers jump 06→08: 1 row(s) may be missing");
+  assert.equal(explainReason(gap, "en"), "Row numbers jump 06→08: 1 row may be missing");
   assert.match(explainReason(gap, "ja"), /06→08.*1行/);
   assert.equal(explainReason(parseReasons("日付不明")[0], "vi"), "Không đọc được ngày");
   assert.equal(explainReason(parseReasons("低信頼度")[0], "vi"), "Máy đọc không chắc (chữ mờ)");

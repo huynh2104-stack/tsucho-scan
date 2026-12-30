@@ -13,9 +13,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import DialogFrame from "@/components/ui/DialogFrame";
 import Segmented from "@/components/ui/Segmented";
 import { X } from "@/components/ui/icons";
+import { deleteWorkspace, fetchAuthMethods, listWorkspaces } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useCorrections } from "@/lib/corrections-provider";
 import { LANGS, LANG_LABEL, useT, type Lang } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
+import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 
 /** Một dòng cài đặt: nhãn bên trái, điều khiển bên phải; màn hẹp thì xếp chồng. */
@@ -143,6 +146,83 @@ function DictionarySection() {
   );
 }
 
+/** «Dữ liệu sổ»: nằm ở đâu, gửi đi đâu, giữ bao lâu, và nút xoá hết. Sổ ngân hàng là thứ người ta ngại đưa lên mạng nhất,
+ *  nên câu trả lời phải có ngay trong app chứ không chỉ ở trang chính sách. */
+function DataSection() {
+  const { t } = useT();
+  const { user } = useAuth();
+  const { clear } = useCorrections();
+  const [days, setDays] = useState(7);
+  const [ask, setAsk] = useState(false);
+  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
+  const trial = user?.kind === "trial";
+
+  useEffect(() => {
+    if (!trial) return;
+    let on = true;
+    fetchAuthMethods()
+      .then((m) => on && setDays(m.trial_keep_days ?? 7))
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [trial]);
+
+  const wipe = async () => {
+    setState("busy");
+    try {
+      const { workspaces } = await listWorkspaces();
+      for (const w of workspaces) await deleteWorkspace(w.id);
+      await clear();
+      // Bàn làm việc đang giữ hồ sơ vừa xoá trong bộ nhớ: nạp lại trang để bắt đầu từ một hồ sơ trống
+      window.location.assign("/");
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <section data-testid="data-section" className="flex flex-col gap-3 border-t border-rule2 pt-5">
+      <h3 className="text-t14 font-bold">{t.dataTitle}</h3>
+      <ul className="flex list-disc flex-col gap-1.5 pl-5 text-t13 leading-[1.7] text-ink2 marker:text-ink3">
+        <li>{t.dataStored}</li>
+        <li>{t.dataAi}</li>
+        <li>{trial ? t.dataKeepTrial(days) : t.dataKeep}</li>
+      </ul>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-t13">
+        <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="underline">
+          {t.authPrivacyLink}
+        </a>
+        <a href={TERMS_URL} target="_blank" rel="noreferrer" className="underline">
+          {t.authTermsLink}
+        </a>
+      </p>
+      {state === "failed" && (
+        <p role="alert" className="rounded-[3px] bg-warnbg px-3 py-1.5 text-t12 font-bold text-warnink">
+          {t.dataWipeFail}
+        </p>
+      )}
+      {ask ? (
+        <div className="flex flex-col gap-2.5 bg-shupale px-3 py-3 text-t13">
+          <p className="font-bold leading-[1.6] text-shu">{t.dataWipeAsk}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setAsk(false)} disabled={state === "busy"} className="btn btn-quiet btn-sm">
+              {t.cancel}
+            </button>
+            <button type="button" data-testid="data-wipe-yes" onClick={() => void wipe()} disabled={state === "busy"} className="btn btn-danger-solid btn-sm">
+              {state === "busy" ? t.dataWiping : t.dataWipeYes}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" data-testid="data-wipe" onClick={() => setAsk(true)} className="btn btn-danger btn-sm self-start">
+          {t.dataWipe}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export default function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { t, lang } = useT();
   const { mode } = useTheme();
@@ -169,7 +249,7 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
     <DialogFrame labelledBy="settings-title" onClose={onClose} maxWidth={580} testId="settings-dialog">
       <div className="dlg-head">
         <div className="min-w-0">
-          <h2 id="settings-title" className="text-t16 font-bold">
+          <h2 id="settings-title" className="font-disp text-t18 font-semibold">
             {t.settingsTitle}
           </h2>
           <p className="mt-0.5 text-t13 font-normal leading-[1.5] text-ink2">{t.settingsNote}</p>
@@ -237,10 +317,12 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
         </section>
 
         <DictionarySection />
+
+        <DataSection />
       </div>
 
       <div className="dlg-foot">
-        <button type="button" onClick={onClose} className="btn btn-primary">
+        <button type="button" onClick={onClose} className="btn btn-ink">
           {t.settingsClose}
         </button>
       </div>

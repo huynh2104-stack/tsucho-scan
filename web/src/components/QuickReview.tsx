@@ -126,7 +126,7 @@ function QField({
   // đang hiện thì React không vẽ lại và ô giữ nguyên chữ vừa gõ (xem `Cell` ở ReviewPane).
   const [rev, setRev] = useState(0);
   return (
-    <label className={`flex min-w-0 flex-col gap-1 [@media(max-height:820px)]:gap-0.5 ${span}`}>
+    <label className={`flex min-w-0 flex-col gap-1 [@media(max-height:820px)_and_(min-width:1024px)]:gap-0.5 ${span}`}>
       <span className="truncate text-t12 text-ink3">
         <span className="font-bold text-ink2">{label}</span> {gloss}
       </span>
@@ -159,7 +159,7 @@ function QField({
             e.stopPropagation();                      // Esc chỉ rời khỏi ô; Esc kế tiếp mới thoát chế độ
           }
         }}
-        className={`field num min-h-[calc(40px*var(--fs))] text-t16 [@media(max-height:820px)]:min-h-[calc(32px*var(--fs))] [@media(max-height:820px)]:text-t14 data-[invalid]:border-danger data-[invalid]:bg-shupale ${
+        className={`field num min-h-[calc(40px*var(--fs))] text-t16 [@media(max-height:820px)_and_(min-width:1024px)]:min-h-[calc(32px*var(--fs))] [@media(max-height:820px)_and_(min-width:1024px)]:text-t14 data-[invalid]:border-danger data-[invalid]:bg-shupale ${
           flagged ? "border-warnedge bg-warnbg text-warnink" : ""
         } ${money ? "text-right" : ""}`}
       />
@@ -188,12 +188,12 @@ function ArithLine({
 }) {
   return (
     <>
-      <span className={`num self-baseline text-t22 leading-tight [@media(max-height:820px)]:text-t18 ${tone}`}>{op}</span>
+      <span className={`num self-baseline text-t22 leading-tight [@media(max-height:820px)_and_(min-width:1024px)]:text-t18 ${tone}`}>{op}</span>
       <span className={`min-w-0 self-baseline truncate text-t14 ${bold ? "font-bold text-ink" : "text-ink2"}`}>
         {label}
         {gloss && <span className="ml-1.5 text-t12 text-ink3">{gloss}</span>}
       </span>
-      <span className={`num self-baseline text-right leading-tight ${big ? "text-t28 font-bold [@media(max-height:820px)]:text-t22" : "text-t22 [@media(max-height:820px)]:text-t18"} ${bold ? "font-bold" : ""} ${tone}`}>
+      <span className={`num self-baseline text-right leading-tight ${big ? "text-t28 font-bold [@media(max-height:820px)_and_(min-width:1024px)]:text-t22" : "text-t22 [@media(max-height:820px)_and_(min-width:1024px)]:text-t18"} ${bold ? "font-bold" : ""} ${tone}`}>
         {value}
       </span>
     </>
@@ -229,7 +229,7 @@ function Arith({ c, t }: { c: Calc; t: Dict }) {
 }
 
 /** Thẻ của một dòng. Tách thành component vì nó phải tự biết mình đang ở lại hay đang trượt đi (`useIsPresent`). */
-function RowCard({
+export function RowCard({
   rowKey,
   wsId,
   sheet,
@@ -256,7 +256,8 @@ function RowCard({
   bandsState: "loading" | "unavailable" | "ready";
   stripIndex: number;
   tx: Tx;
-  flagged: FocusField;
+  /** Ô gây lệch; null = dòng không có gì đáng nghi. */
+  flagged: FocusField | null;
   explain: string[];
   fixes: Fix[];
   calc: Calc | null;
@@ -279,7 +280,7 @@ function RowCard({
         data-sug={live ? field : undefined}
         title={t.dictSuggestTitle(right)}
         onClick={() => onSug(field, right)}
-        className="btn btn-quiet btn-sm self-start"
+        className="btn btn-quiet btn-sm self-start max-lg:min-h-11"
       >
         <Lightbulb size={14} className="text-accent" />
         {right}
@@ -291,11 +292,11 @@ function RowCard({
       data-testid={live ? "quick-card" : undefined}
       data-row-key={live ? rowKey : undefined}
       inert={!live}
-      className="mx-auto flex w-full max-w-[880px] flex-col gap-4 [@media(max-height:820px)]:gap-2"
+      className="mx-auto flex w-full max-w-[880px] flex-col gap-4 [@media(max-height:820px)_and_(min-width:1024px)]:gap-2"
     >
       <RowStrip wsId={wsId} sheet={sheet} bands={bands} bandsState={bandsState} index={stripIndex} stale={!sheet.scanned} live={live} />
 
-      <div className={`grid gap-x-8 gap-y-3 [@media(max-height:820px)]:gap-y-1.5 ${calc ? "@min-[620px]:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)]" : ""}`}>
+      <div className={`grid gap-x-8 gap-y-3 [@media(max-height:820px)_and_(min-width:1024px)]:gap-y-1.5 ${calc ? "@min-[620px]:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)]" : ""}`}>
         {calc && (
           <div className="relative min-w-0">
             {/* Bản câu văn của phép tính cho trình đọc màn hình; mắt nhìn đọc lưới số bên dưới */}
@@ -306,7 +307,7 @@ function RowCard({
             {sealed && <Seal size={84} press className="pointer-events-none absolute left-[38%] top-[34%]" />}
           </div>
         )}
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className={`flex min-w-0 flex-col gap-3 max-lg:order-first ${explain.length || fixes.length ? "" : "max-lg:hidden"}`}>
           {explain.length > 0 && (
             <p data-testid={live ? "quick-explain" : undefined} className="flex items-start gap-1.5 text-t15 font-bold leading-snug text-warnink">
               <Warning size={17} className="mt-0.5 flex-none" />
@@ -317,7 +318,7 @@ function RowCard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-rule2 pt-3 sm:grid-cols-6 [@media(max-height:820px)]:gap-y-1.5 [@media(max-height:820px)]:pt-1.5">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-rule2 pt-3 sm:grid-cols-6 [@media(max-height:820px)_and_(min-width:1024px)]:gap-y-1.5 [@media(max-height:820px)_and_(min-width:1024px)]:pt-1.5">
         <QField label="年月日" gloss={g.date} value={tx.date ?? tx.date_raw ?? ""} field="date" span="sm:col-span-2"
           flagged={flagged === "date"} live={live} onCommit={text("date")} />
         <QField label="区分" gloss={g.kind} value={tx.kind ?? ""} field="kind" span="sm:col-span-1" live={live} onCommit={text("kind")}
@@ -353,7 +354,7 @@ function DonePanel({
     <div data-testid="quick-done" className="mx-auto flex w-full max-w-[640px] gap-6 py-8 max-sm:flex-col max-sm:gap-4 max-sm:py-2">
       <Seal size={104} press className="[animation-delay:260ms]" />
       <div className="flex min-w-0 flex-col gap-2">
-        <h2 className="text-t28 font-bold leading-tight">{t.qrDoneTitle}</h2>
+        <h2 className="font-disp text-t28 font-semibold leading-tight">{t.qrDoneTitle}</h2>
         <p className="tnum text-t15 text-ink2">{t.qrDoneCount(count)}</p>
         {breaks === 0 ? (
           <>
@@ -559,11 +560,11 @@ export default function QuickReview({
   const hasCard = !!(row && tx && sheet && detail && ref);
 
   return (
-    <div data-testid="quick-review" className="@container flex h-full min-h-0 flex-col bg-card">
-      <div className="relative flex h-11 flex-none items-center gap-3 whitespace-nowrap border-b border-rule2 px-4">
+    <div data-testid="quick-review" className="@container flex h-full min-h-0 flex-col bg-card max-lg:fixed max-lg:inset-0 max-lg:z-40">
+      <div className="relative flex h-11 flex-none items-center gap-3 whitespace-nowrap border-b border-rule2 px-4 max-lg:h-14">
         {row && sheet ? (
           <>
-            <span className="flex-none text-t16 font-bold">{t.qrRemain(pending.length)}</span>
+            <span className="flex-none font-disp text-t18 font-semibold">{t.qrRemain(pending.length)}</span>
             <span data-testid="quick-progress" className="tnum min-w-0 truncate text-t13 text-ink3">
               {t.qrProgress(prog.k, prog.n, sheet.name)}
             </span>
@@ -572,7 +573,7 @@ export default function QuickReview({
           <span className="text-t14 font-bold">{t.qrTitle}</span>
         )}
         <span className="flex-1" />
-        <button data-testid="quick-exit" onClick={close} className="btn btn-ghost btn-sm flex-none">
+        <button data-testid="quick-exit" onClick={close} className="btn btn-ghost btn-sm flex-none max-lg:min-h-11">
           {exitLabel}
           {exitKey && <kbd className="@max-[640px]:hidden">{exitKey}</kbd>}
         </button>
@@ -584,7 +585,7 @@ export default function QuickReview({
         />
       </div>
 
-      <div ref={body} className="thin-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [@media(max-height:820px)]:py-2">
+      <div ref={body} className="thin-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 [@media(max-height:820px)_and_(min-width:1024px)]:py-2">
         {/* Một ô lưới chung: thẻ đi và thẻ đến nằm chồng lên nhau, không đẩy nhau */}
         <div className="grid [&>*]:[grid-area:1/1]">
           <SealedRow.Provider value={turn.sealed}>
@@ -642,19 +643,19 @@ export default function QuickReview({
 
       {/* Thanh nút CỐ ĐỊNH ở chân: thẻ dài (3 đoạn ảnh + 6 ô) cuộn được, nhưng nút xác nhận luôn nằm trong tầm mắt */}
       {row && (
-        <div className="flex flex-none items-center gap-1 border-t border-rule bg-card px-4 py-2.5 [@media(max-height:820px)]:py-1.5">
-          <button data-testid="quick-prev" onClick={() => go(-1)} disabled={pending.length < 2} className="btn btn-ghost btn-lg px-3">
+        <div className="flex flex-none items-center gap-1 border-t border-rule bg-card px-4 py-2.5 max-lg:pb-[calc(10px+env(safe-area-inset-bottom))] [@media(max-height:820px)_and_(min-width:1024px)]:py-1.5">
+          <button data-testid="quick-prev" onClick={() => go(-1)} disabled={pending.length < 2} className="btn btn-ghost btn-lg px-3 max-lg:min-h-12">
             <ArrowLeft size={16} />
             <span className="@max-[520px]:hidden">{prevLabel}</span>
             {prevKey && <kbd className="@max-[640px]:hidden">{prevKey}</kbd>}
           </button>
-          <button data-testid="quick-skip" onClick={() => go(1)} disabled={pending.length < 2} className="btn btn-ghost btn-lg px-3">
+          <button data-testid="quick-skip" onClick={() => go(1)} disabled={pending.length < 2} className="btn btn-ghost btn-lg px-3 max-lg:min-h-12">
             <span className="@max-[520px]:hidden">{skipLabel}</span>
             <ArrowRight size={16} />
             {skipKey && <kbd className="@max-[640px]:hidden">{skipKey}</kbd>}
           </button>
-          <span className="min-w-2 flex-1" />
-          <button data-testid="quick-confirm" onClick={confirm} aria-label={t.qrConfirm} className="btn btn-seal btn-lg min-w-0">
+          <span className="min-w-2 flex-1 max-lg:hidden" />
+          <button data-testid="quick-confirm" onClick={confirm} aria-label={t.qrConfirm} className="btn btn-seal btn-lg min-w-0 max-lg:min-h-12 max-lg:flex-1">
             <Stamp size={18} weight="fill" className="flex-none" />
             <span className="truncate">{okLabel}</span>
             {okKey && <kbd className="@max-[640px]:hidden">{okKey}</kbd>}

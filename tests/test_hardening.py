@@ -217,6 +217,31 @@ def test_next_static_immutable_chi_khi_200(client):
     assert client.get("/login/").headers["cache-control"] == "no-cache"
 
 
+@web
+def test_dia_chi_khong_co_tra_404_cua_giao_dien(client):
+    r = client.get("/khong-co-trang")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("text/html")
+    assert r.content == (main.WEB_DIR / "404.html").read_bytes()
+    assert client.get("/api/khong-co").json()["detail"] == "Không có API này"
+
+
+@web
+@pytest.mark.parametrize("path", ["/", "/cases/", "/login/?tab=register", "/icon.svg"])
+def test_head_cho_trang_web(client, path):
+    """Next hỏi HEAD trước khi tải trước trang kế: từ chối thì mất hẳn việc tải trước."""
+    r = client.head(path)
+    assert r.status_code == 200 and r.content == b""
+
+
+@web
+def test_du_lieu_tai_truoc_cua_next(client):
+    """Dựng trên Windows hay Linux thì địa chỉ trình duyệt hỏi vẫn phải ra dữ liệu, không ra trang 404."""
+    for page in ("cases", "login"):
+        r = client.get(f"/{page}/__next.{page}.__PAGE__.txt")
+        assert r.status_code == 200 and not r.content.lstrip().startswith(b"<!DOCTYPE")
+    assert client.get("/cases/__next.....txt").status_code == 404
+
+
 # ── T7, THẤP-6, THẤP-7 ────────────────────────────────────────────────
 
 def test_docs_chi_bat_o_may_phat_trien(monkeypatch):

@@ -12,6 +12,7 @@ import Turnstile from "@/components/ui/Turnstile";
 import { ApiError, fetchAuthMethods, resendVerify } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { checkPasswordRules, takeTokenFromUrl } from "@/lib/authnext";
+import { plainError } from "@/lib/neterr";
 import { useT } from "@/lib/i18n";
 
 const ERR_BOX = "mt-4 flex items-start gap-2 rounded-[3px] bg-warnbg px-3 py-2 text-t13 leading-[1.6] text-warnink";
@@ -110,7 +111,7 @@ export default function VerifyPage() {
       if (e.code === "password_too_long") return t.authPasswordTooLong(Number(e.info?.max ?? 128));
       if (e.code === "too_large") return t.authTooLarge;
     }
-    return e instanceof Error ? e.message : String(e);
+    return plainError(e, t.errOffline);
   }
 
   if (token === null) {
@@ -178,7 +179,7 @@ export default function VerifyPage() {
 
   return (
     <AuthShell>
-      <h1 className="text-t22 font-bold">{t.verifyHead}</h1>
+      <h1 className="font-disp text-t22 font-semibold">{t.verifyHead}</h1>
       <form
         onSubmit={(e) => {
           e.preventDefault();

@@ -12,49 +12,59 @@
   --fs: 1;
 }
 
-/* ── Bảng màu ─────────────────────────────────────────────────────────
-   Mực xanh cobalt của biểu mẫu trên nền tờ 控え xanh nhạt. Ba vai trò, không chồng nhau:
-     • cobalt (--accent)  = thứ BẤM được, và chỉ thứ bấm được.
-     • 朱 (--shu)         = con dấu thương hiệu, dấu 検印, mắt xích đứt.
-     • vàng / xanh lá     = cần soát / máy đã sửa — neo đúng màu trong file Excel (export.py).
-   Thanh trên và khung ảnh luôn là mực đậm (--shell, --bench) ở cả hai chủ đề: tờ ảnh gốc nổi trên mực,
-   tờ sổ đọc được nằm trắng bên cạnh. */
+/* ── Bảng màu: thế giới CUỐN SỔ GIẤY, chung với trang giới thiệu (tsucho-scan-homepage/app/v5) ─────────────
+   Bốn loại mực, mỗi loại một việc, không chồng nhau:
+     • 墨  (--ink, --accent)  = chữ, dòng đang chọn, ô đã tích, viền con trỏ.
+     • 朱  (--primary, --shu) = VIỆC KẾ TIẾP (mỗi màn một nút), con dấu 検印, mắt xích đứt.
+     • 弁柄 (--form)          = nét IN SẴN của cuốn sổ: đầu bảng, đường kẻ, đường chuỗi số dư.
+     • vàng / xanh lá         = cần soát / máy đã sửa — neo đúng màu trong file Excel (export.py).
+   Không có xanh navy, không có cobalt: người dùng thấy hai màu đó chung chung và lệch tông với trang giới thiệu. */
 :root {
-  --page: #e6ecf5;
-  --card: #fbfcfe;
-  --card-2: #f1f4fa;
-  --card-3: #e4eaf4;
-  --ink: #131b30;
-  --ink-2: #414c67;
-  --ink-3: #5f6a84;
-  --rule: #c5d0e2;
-  --rule-2: #dee5f0;
+  --page: #eeeeea;
+  --card: #fcfcfa;
+  --card-2: #f5f5f1;
+  --card-3: #e6e6df;
+  --ink: #1c1d1f;
+  --ink-2: #47484b;
+  --ink-3: #616266;
+  --rule: #cbcac2;
+  --rule-2: #e0dfd8;
 
-  --band: #f0f4fb;
+  --band: #faf8f5;
 
-  --shell: #131c36;
-  --shell-2: #1e2949;
-  --shell-3: #2a3760;
-  --shell-ink: #eef2fa;
-  --shell-ink-2: #b3bed6;
-  --shell-rule: #2f3b5e;
-  --bench: #182140;
+  /* Nét in sẵn của sổ */
+  --form: #8a6559;
+  --form-rule: #e2d8d1;
+  --form-line: #b99e93;
+
+  /* Mặt bàn đặt ảnh gốc: tấm lót xám ấm, tờ ảnh nằm nổi bên trên */
+  --shell: #eeeeea;
+  --shell-2: #f7f7f3;
+  --shell-3: #d2d1c8;
+  --shell-ink: #1c1d1f;
+  --shell-ink-2: #47484b;
+  --shell-rule: #c3c2b9;
+  --bench: #dddcd4;
   --canvas: var(--bench);
 
-  --accent: #1f46bc;
-  --accent-hover: #17388f;
-  --accent-mid: #1f46bc;
-  --accent-pale: #e2e9fb;
-  --accent-ink: #ffffff;
+  --accent: #1c1d1f;
+  --accent-hover: #000000;
+  --accent-mid: #1c1d1f;
+  --accent-pale: #efeadf;
+  --accent-ink: #fcfcfa;
 
-  --head: #1f3478;
-  --head-ink: #f1f4fc;
+  --primary: #bf3a2b;
+  --primary-hover: #a33022;
+  --primary-ink: #ffffff;
 
-  --shu: #bd392c;
-  --shu-hover: #a22f24;
-  --shu-pale: #fbe8e4;
+  --head: #f4eee9;
+  --head-ink: #6d4a3e;
+
+  --shu: #bf3a2b;
+  --shu-hover: #a33022;
+  --shu-pale: #fae9e5;
   --shu-ink: #ffffff;
-  --shu-on-ink: #f08b7d;    /* 朱 nằm trên mực đậm: --shu quá tối để đọc trên khung ảnh */
+  --shu-on-ink: #a33022;    /* 朱 trên mặt bàn */
   --mark: #c8321f;          /* vạch 朱 vẽ trên ẢNH sổ: ảnh không đổi theo chủ đề nên vạch cũng không đổi */
 
   --warn-bg: #fff2cc;       /* = UNCERTAIN  — ô cần soát */
@@ -65,54 +75,70 @@
   --ok-ink: #17532f;
   --ok-edge: #8ccba0;
 
-  --out-ink: #7a2e22;       /* お支払 */
-  --in-ink: #1c2f6b;        /* お預り */
+  --out-ink: #8e2f22;       /* お支払: mực đỏ */
+  --in-ink: #1c1d1f;        /* お預り: mực đen */
 
-  --danger: #bd392c;
+  --danger: #b03023;
 
-  --chain: #1f3478;
-  --chain-rail: #1f3478;
+  --chain: #8a6559;
+  --chain-rail: #b99e93;
 
-  --scrim: rgb(19 27 48 / 0.46);
-  --shadow-ply: 0 1px 2px rgb(19 27 48 / 0.08);
-  --shadow-lift: 0 2px 6px rgb(19 27 48 / 0.1), 0 18px 44px -14px rgb(19 27 48 / 0.34);
+  --scrim: rgb(28 29 31 / 0.46);
+  --shadow-ply: 0 1px 2px rgb(28 29 31 / 0.1);
+  --shadow-lift: 0 1px 3px rgb(28 29 31 / 0.12), 0 16px 40px -16px rgb(28 29 31 / 0.36);
   --shadow: var(--shadow-ply);
+
+  /* Chữ tiêu đề: cùng nét Mincho với trang giới thiệu (tiếng Việt / Anh dùng Newsreader) */
+  --disp: var(--font-mincho), "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+html:lang(vi),
+html:lang(en) {
+  --disp: var(--font-news), var(--font-mincho), Georgia, serif;
 }
 
 [data-theme="dark"] {
-  --page: #131b2e;
-  --card: #182036;
-  --card-2: #1e2740;
-  --card-3: #222c45;
-  --ink: #e9edf6;
-  --ink-2: #b0bace;
-  --ink-3: #8b96b0;
-  --rule: #303c5a;
-  --rule-2: #232e49;
+  --page: #19191b;
+  --card: #212123;
+  --card-2: #28282a;
+  --card-3: #333335;
+  --ink: #eceae4;
+  --ink-2: #bcbab3;
+  --ink-3: #98968f;
+  --rule: #434240;
+  --rule-2: #313130;
 
-  --band: #1c253c;
+  --band: #242426;
 
-  --shell: #0a0f1c;
-  --shell-2: #161f35;
-  --shell-3: #222d49;
-  --shell-ink: #e9edf6;
-  --shell-ink-2: #a9b4cb;
-  --shell-rule: #232e49;
-  --bench: #0a0f1c;
+  --form: #c39d8f;
+  --form-rule: #3a3432;
+  --form-line: #7d645a;
 
-  --accent: #7596f7;
-  --accent-hover: #8fabfa;
-  --accent-mid: #7596f7;
-  --accent-pale: #1f2d57;
-  --accent-ink: #0b1226;
+  --shell: #19191b;
+  --shell-2: #28282a;
+  --shell-3: #3a3a3b;
+  --shell-ink: #eceae4;
+  --shell-ink-2: #bcbab3;
+  --shell-rule: #434240;
+  --bench: #111112;
 
-  --head: #1e2c58;
-  --head-ink: #dfe6f6;
+  --accent: #eceae4;
+  --accent-hover: #ffffff;
+  --accent-mid: #eceae4;
+  --accent-pale: #38342d;
+  --accent-ink: #1c1d1f;
 
-  --shu: #ea7566;
-  --shu-hover: #f08b7d;
-  --shu-pale: #3b1e1b;
+  --primary: #c8422f;
+  --primary-hover: #d9523e;
+  --primary-ink: #ffffff;
+
+  --head: #2a2523;
+  --head-ink: #d8b9ad;
+
+  --shu: #ea7a69;
+  --shu-hover: #f08f80;
+  --shu-pale: #3b211d;
   --shu-ink: #1d0b09;
+  --shu-on-ink: #f08f80;
 
   --warn-bg: #4a3b12;
   --warn-ink: #f6dc95;
@@ -122,15 +148,15 @@
   --ok-ink: #a4e0bc;
   --ok-edge: #2e6f49;
 
-  --out-ink: #e7b3a8;
-  --in-ink: #b7c9f8;
+  --out-ink: #eaa697;
+  --in-ink: #eceae4;
 
-  --danger: #ea7566;
+  --danger: #ea7a69;
 
-  --chain: #a9bcf0;
-  --chain-rail: #a9bcf0;
+  --chain: #c39d8f;
+  --chain-rail: #7d645a;
 
-  --scrim: rgb(4 7 15 / 0.62);
+  --scrim: rgb(0 0 0 / 0.62);
   --shadow-ply: 0 1px 2px rgb(0 0 0 / 0.5);
   --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.5), 0 18px 44px -14px rgb(0 0 0 / 0.75);
 }
@@ -159,6 +185,10 @@
   --color-accentmid: var(--accent-mid);
   --color-accentpale: var(--accent-pale);
   --color-accentink: var(--accent-ink);
+  --color-primary: var(--primary);
+  --color-form: var(--form);
+  --color-formrule: var(--form-rule);
+  --color-formline: var(--form-line);
   --color-head: var(--head);
   --color-headink: var(--head-ink);
   --color-shu: var(--shu);
@@ -180,13 +210,14 @@
      Dữ liệu: Noto Sans JP với số đều bề ngang — số thẳng cột, dấu phẩy sát số. Chữ Việt có dấu nằm
      ngoài bộ chữ của BIZ nên tiếng Việt dùng Be Vietnam Pro đứng trước (xem html:lang(vi) bên dưới). */
   --font-sans: var(--font-ui), "BIZ UDPGothic", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  --font-disp: var(--disp);
   --font-mono: var(--font-data), "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Consolas, monospace;
 
   /* Cắt góc vuông như tờ biểu mẫu: một thang bo góc duy nhất cho cả app. */
   --radius-xs: 2px;
   --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
   --radius-xl: 4px;
   --radius-2xl: 4px;
   --radius-3xl: 4px;
@@ -198,7 +229,9 @@
   --text-t15: calc(15px * var(--fs));
   --text-t16: calc(16px * var(--fs));
   --text-t18: calc(18px * var(--fs));
+  --text-t20: calc(20px * var(--fs));
   --text-t22: calc(22px * var(--fs));
+  --text-t24: calc(24px * var(--fs));
   --text-t28: calc(28px * var(--fs));
   --text-t36: calc(36px * var(--fs));
 
@@ -266,7 +299,7 @@ a {
 .on-ink :focus-visible {
   outline-color: var(--shell-ink);
 }
-/* Ô nhập đã có viền cobalt của riêng nó (.field:focus); thêm viền chung nữa thành hai lớp dày */
+/* Ô nhập đã có viền mực của riêng nó (.field:focus); thêm viền chung nữa thành hai lớp dày */
 .field:focus-visible {
   outline: none;
 }
@@ -291,7 +324,7 @@ a {
   letter-spacing: 0;
 }
 
-/* Bàn đặt ảnh gốc: mực đậm phẳng, không chấm không vân — tờ ảnh là thứ duy nhất có chi tiết. */
+/* Bàn đặt ảnh gốc: tấm lót phẳng, không chấm không vân — tờ ảnh là thứ duy nhất có chi tiết. */
 .canvas-bg {
   background-color: var(--bench);
 }
@@ -306,7 +339,7 @@ a {
     min-height: calc(34px * var(--fs));
     padding: 0 12px;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: 4px;
     font-size: var(--text-t14);
     font-weight: 700;
     line-height: 1.2;
@@ -322,11 +355,20 @@ a {
     cursor: not-allowed;
     opacity: 0.42;
   }
+  /* Việc kế tiếp: mực 朱, mỗi màn chỉ MỘT nút (như trang giới thiệu) */
   .btn-primary {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+  /* Nút đặc phụ: xác nhận trong hộp thoại, việc quan trọng nhưng không phải việc kế tiếp */
+  .btn-ink {
     background: var(--accent);
     color: var(--accent-ink);
   }
-  .btn-primary:hover:not(:disabled) {
+  .btn-ink:hover:not(:disabled) {
     background: var(--accent-hover);
   }
   .btn-quiet {
@@ -359,19 +401,19 @@ a {
     border-color: var(--danger);
   }
   .btn-danger-solid {
-    background: var(--shu);
-    color: var(--shu-ink);
+    background: var(--primary);
+    color: var(--primary-ink);
   }
   .btn-danger-solid:hover:not(:disabled) {
-    background: var(--shu-hover);
+    background: var(--primary-hover);
   }
   /* Nút đóng dấu: hành động xác nhận của người soát — màu con dấu, không phải màu nút thường */
   .btn-seal {
-    background: var(--shu);
-    color: var(--shu-ink);
+    background: var(--primary);
+    color: var(--primary-ink);
   }
   .btn-seal:hover:not(:disabled) {
-    background: var(--shu-hover);
+    background: var(--primary-hover);
   }
   .btn-sm {
     min-height: calc(28px * var(--fs));
@@ -391,7 +433,7 @@ a {
     width: calc(28px * var(--fs));
   }
 
-  /* Nút nằm trên mực đậm (thanh trên, khung ảnh) */
+  /* Nút nằm trên thanh trên và mặt bàn đặt ảnh */
   .on-ink .btn-quiet {
     background: var(--shell-2);
     border-color: var(--shell-rule);
@@ -405,7 +447,7 @@ a {
     color: var(--shell-ink-2);
   }
   .on-ink .btn-ghost:hover:not(:disabled) {
-    background: var(--shell-3);
+    background: color-mix(in srgb, var(--shell-ink) 9%, transparent);
     color: var(--shell-ink);
   }
   .on-ink .btn-danger {
@@ -474,10 +516,10 @@ a {
     outline: none;
   }
 
-  /* Thanh trượt trên mực đậm: trình duyệt tự vẽ thì lạc tông với khung ảnh */
+  /* Thanh trượt của khung ảnh: trình duyệt tự vẽ thì lạc tông */
   .range-ink {
     width: 100%;
-    height: 20px;
+    height: 28px;
     background: transparent;
     cursor: pointer;
     appearance: none;
@@ -513,10 +555,17 @@ a {
     padding: 0 10px;
     background: var(--card);
     border: 1px solid var(--rule);
-    border-radius: 3px;
+    border-radius: 4px;
     color: var(--ink);
     font-size: var(--text-t14);
     transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  /* Safari trên iPhone tự phóng to cả trang khi chạm vào ô chữ nhỏ hơn 16px, và không thu lại */
+  @media (max-width: 1023.98px) {
+    .field {
+      min-height: calc(44px * var(--fs));
+      font-size: var(--text-t16);
+    }
   }
   textarea.field {
     padding: 8px 10px;
@@ -611,6 +660,11 @@ a {
   }
   .seg-btn:hover {
     color: var(--ink);
+  }
+  @media (max-width: 1023.98px) {
+    .seg-btn {
+      min-height: calc(36px * var(--fs));
+    }
   }
   .seg-btn[aria-pressed="true"],
   .seg-btn[aria-selected="true"] {
@@ -873,6 +927,9 @@ a {
     overflow: hidden;
     background: var(--head);
     color: var(--head-ink);
+    /* Nét in của đầu bảng sổ: kẻ đôi phía trên, kẻ đơn phía dưới, mực 弁柄 */
+    box-shadow: inset 0 1px 0 var(--form), inset 0 3px 0 var(--card), inset 0 4px 0 var(--form-line), inset 0 -1px 0 var(--form);
+    padding-top: 3px;
     font-size: var(--text-t12);
     font-weight: 700;
     line-height: 1.2;
@@ -885,7 +942,7 @@ a {
     padding-left: 22px;
   }
   .ledger-table th[data-tight] {
-    padding: 0;
+    padding: 3px 0 0;
   }
   .ledger-table th[data-pin="right"] {
     right: 0;
@@ -925,11 +982,12 @@ a {
   .ledger-table tbody td {
     height: var(--row-h);
     padding: 0;
+    border-bottom: 1px solid var(--form-rule);
     background: var(--row-bg);
     font-size: var(--text-t14);
   }
   .ledger-table tbody td + td {
-    border-left: 1px solid var(--rule-2);
+    border-left: 1px solid var(--form-rule);
   }
   /* Vòng khoanh dòng đang chọn vẽ bằng bóng trong ô: không chiếm chỗ nên không đẩy gì, và đi theo cả hai cột ghim */
   .ledger-table tbody tr[data-sel] > td {
@@ -979,7 +1037,7 @@ a {
   .ledger-cell {
     display: block;
     width: 100%;
-    height: var(--row-h);
+    height: calc(var(--row-h) - 1px);
     padding: 0 6px;
     border: 0;
     border-radius: 0;
@@ -1132,7 +1190,7 @@ a {
   /* Chân khối: kẻ đôi như sổ kế toán, số nằm đúng dưới cột của nó */
   .ledger-table tfoot td {
     padding: 8px 6px;
-    border-top: 3px double var(--ink-3);
+    border-top: 3px double var(--form);
     vertical-align: top;
   }
   .ledger-sum {
@@ -1174,7 +1232,7 @@ a {
 
   /* Sổ chưa có gì: đúng đầu bảng thật và vài dòng kẻ trống mờ dần, để người mới thấy trước bố cục */
   .ledger-blank tbody td {
-    border-bottom: 1px solid var(--rule-2);
+    border-bottom: 1px solid var(--form-rule);
   }
   .ledger-blank .chain::after {
     display: none;

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BIZ_UDPGothic, Be_Vietnam_Pro, Noto_Sans_JP, Shippori_Antique } from "next/font/google";
+import { BIZ_UDPGothic, Be_Vietnam_Pro, Newsreader, Noto_Sans_JP, Shippori_Antique, Shippori_Mincho_B1 } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { CaseProvider } from "@/lib/case";
@@ -44,6 +44,23 @@ const sealFont = Shippori_Antique({
   preload: false,
 });
 
+/* Tiêu đề, tên hồ sơ, tên ngân hàng: chữ Mincho in trên bìa sổ, cùng họ với trang giới thiệu. Tiếng Việt / Anh dùng
+   Newsreader (Shippori không có dấu tiếng Việt). Chỉ dùng ở cỡ lớn, không bao giờ cho số tiền hay nút bấm. */
+const minchoFont = Shippori_Mincho_B1({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-mincho",
+  display: "swap",
+  preload: false,
+});
+const newsFont = Newsreader({
+  subsets: ["latin", "vietnamese"],
+  weight: ["500", "600"],
+  variable: "--font-news",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   /* Ảnh chia sẻ (opengraph-image.png) cần đường dẫn tuyệt đối; LINE/Messenger đọc từ đây */
   metadataBase: new URL("https://app.tsucho-scan.com"),
@@ -58,7 +75,7 @@ export const metadata: Metadata = {
 const themeScript = `
 (function(){
   try {
-    var m = localStorage.getItem(${JSON.stringify(THEME_KEY)}) || "system";
+    var m = localStorage.getItem(${JSON.stringify(THEME_KEY)}) || "light";
     var dark = m === "dark" || (m === "system" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -79,7 +96,7 @@ export default function RootLayout({
   return (
     <html
       lang="ja"
-      className={`h-full antialiased ${uiFont.variable} ${dataFont.variable} ${viFont.variable} ${sealFont.variable}`}
+      className={`h-full antialiased ${uiFont.variable} ${dataFont.variable} ${viFont.variable} ${sealFont.variable} ${minchoFont.variable} ${newsFont.variable}`}
       suppressHydrationWarning
     >
       <head>

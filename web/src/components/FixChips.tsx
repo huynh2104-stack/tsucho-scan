@@ -31,7 +31,7 @@ export default function FixChips({
           data-fix={live ? f.kind : undefined}
           onClick={() => onApply(f)}
           title={t.fixesHint}
-          className="btn btn-quiet btn-sm max-w-full"
+          className="btn btn-quiet btn-sm max-w-full max-lg:min-h-11 max-lg:px-3.5"
         >
           <Lightbulb size={14} className="flex-none text-accent" />
           <span className="truncate">{fixLabel(t, f)}</span>

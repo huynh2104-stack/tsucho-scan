@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useT } from "@/lib/i18n";
+import { useNarrow } from "@/lib/media";
 import { useTour } from "@/lib/tour";
 
 export type PaneId = "list" | "image" | "result";
@@ -27,7 +28,7 @@ type Box = { top: number; left: number; width: number; height: number };
 const PAD = 6;          // nới khung sáng ra ngoài phần tử một chút cho dễ nhìn
 const CARD_W = 330;
 const GAP = 12;         // khoảng cách giữa khung sáng và ô chú thích
-const SCRIM = "color-mix(in srgb, var(--shell) 68%, transparent)";   // tối theo màu mực của app, không phải đen
+const SCRIM = "var(--scrim)";
 
 /** Hai lần đo có ra cùng một chỗ không.
  *
@@ -51,7 +52,16 @@ export default function Tour({ onPane }: { onPane: (p: PaneId) => void }) {
   const [box, setBox] = useState<Box | null>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
 
-  const steps: Step[] = [
+  /* Màn hẹp: mỗi lúc một khung, không kéo thả, không phím tắt — hướng dẫn riêng, chỉ vào ba thứ thật sự dẫn đường ở đó
+     (nút thêm sổ, ba thẻ, nút đỏ «việc kế tiếp»). */
+  const narrow = useNarrow();
+  const steps: Step[] = narrow ? [
+    { at: "drop", pane: "list", title: t.tour.s1Title, body: t.tour.m1Body },
+    { at: "panes", pane: "image", title: t.tour.m2Title, body: t.tour.m2Body },
+    { at: "next", title: t.tour.m3Title, body: t.tour.m3Body },
+    { at: "cases", title: t.tour.sCasesTitle, body: t.tour.sCasesBody },
+    { at: "help", title: t.tour.s7Title, body: t.tour.m5Body },
+  ] : [
     { at: "drop", pane: "list", title: t.tour.s1Title, body: t.tour.s1Body },
     { at: "rail", pane: "list", title: t.tour.s2Title, body: t.tour.s2Body },
     { at: "scan", pane: "list", title: t.tour.s3Title, body: t.tour.s3Body },
@@ -76,12 +86,14 @@ export default function Tour({ onPane }: { onPane: (p: PaneId) => void }) {
   }, [open, step.pane, onPane]);
 
   const measure = useCallback(() => {
-    const el = document.querySelector<HTMLElement>(`[data-tour="${step.at}"]`);
-    const r = el?.getBoundingClientRect();
+    // Nút quét có hai chỗ ở (cột trang / thanh đáy màn hẹp): lấy phần tử ĐANG HIỆN
+    const r = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${step.at}"]`))
+      .map((el) => el.getBoundingClientRect())
+      .find((x) => x.width > 0 && x.height > 0);
     // Không tìm thấy, hoặc tìm thấy nhưng đang ẩn (0×0) → bỏ khung sáng, ô chú
     // thích tự về giữa màn hình. Vẫn đọc được nội dung, chỉ là không có mũi chỉ.
     const next =
-      !r || r.width === 0 || r.height === 0
+      !r
         ? null
         : {
             top: r.top - PAD,
@@ -178,8 +190,8 @@ export default function Tour({ onPane }: { onPane: (p: PaneId) => void }) {
             left: box.left,
             width: box.width,
             height: box.height,
-            // Viền trắng thay vì cobalt: khung sáng phải nổi được trên cả tờ sáng lẫn thanh mực
-            boxShadow: `0 0 0 2px var(--shell-ink), 0 0 0 9999px ${SCRIM}`,
+            // Viền 朱 mảnh: khung sáng phải nổi được trên cả tờ giấy lẫn mặt bàn
+            boxShadow: `0 0 0 2px var(--primary), 0 0 0 9999px ${SCRIM}`,
           }}
         />
       ) : (
@@ -192,7 +204,7 @@ export default function Tour({ onPane }: { onPane: (p: PaneId) => void }) {
       >
         <div className="flex flex-col gap-2 px-5 pb-4 pt-4">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="tour-title" className="min-w-0 text-t16 font-bold">
+            <h2 id="tour-title" className="min-w-0 font-disp text-t18 font-semibold">
               {step.title}
             </h2>
             <span className="num flex-none text-t12 text-ink3">{t.tour.step(i + 1, steps.length)}</span>

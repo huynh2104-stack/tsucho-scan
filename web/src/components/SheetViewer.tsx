@@ -19,6 +19,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import RowLoupe from "@/components/RowLoupe";
 import { sheetImage, type RowBands, type Sheet } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useNarrow } from "@/lib/media";
 import { clearHover, getHover, setHover as publishHover, subscribe } from "@/lib/hoverlink";
 import { bandAt } from "@/lib/rowhit";
 import { pinch, zoomAbout, type View } from "@/lib/viewgesture";
@@ -27,6 +28,8 @@ import {
   ArrowCounterClockwise,
   ArrowUUpLeft,
   ArrowsClockwise,
+  CaretLeft,
+  CaretRight,
   Check,
   CircleNotch,
   CornersOut,
@@ -97,7 +100,7 @@ const BASE_WIDTH = 0.94;
 
 /** Cỡ chung của nút trên thanh công cụ: 28px trên máy tính, 40px trên điện thoại. */
 const TOOL = "btn btn-sm flex-none min-w-[calc(28px*var(--fs))] px-1.5 max-lg:min-h-10 max-lg:min-w-10";
-const TOOL_TONE = { ghost: "btn-ghost", quiet: "btn-quiet", primary: "btn-primary" };
+const TOOL_TONE = { ghost: "btn-ghost", quiet: "btn-quiet", ink: "btn-ink" };
 
 function Tool({
   onClick,
@@ -168,13 +171,71 @@ function MenuItem({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex min-h-[calc(32px*var(--fs))] w-full items-center gap-2 whitespace-nowrap px-3 text-left text-t13 transition-colors hover:bg-shell3 disabled:opacity-40 disabled:hover:bg-transparent max-lg:min-h-10 ${
+      className={`flex min-h-[calc(32px*var(--fs))] w-full items-center gap-2 whitespace-nowrap px-3 text-left text-t13 transition-colors hover:bg-shell3 disabled:opacity-40 disabled:hover:bg-transparent max-lg:min-h-11 max-lg:px-4 max-lg:text-t14 ${
         danger ? "text-shuonink" : "text-shellink"
       } ${className}`}
     >
       {icon}
       {children}
     </button>
+  );
+}
+
+/** Nút công cụ của màn hẹp: biểu tượng + CHỮ. Chỉ có biểu tượng thì không ai đoán ra «nắn thẳng» với «cắt» khác nhau chỗ nào. */
+function PhoneTool({
+  label,
+  title,
+  icon,
+  onClick,
+  disabled,
+  expanded,
+}: {
+  label: string;
+  title: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  expanded?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={title}
+      aria-expanded={expanded}
+      className="flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 px-px text-shellink transition-colors duration-100 active:bg-shell3 disabled:cursor-default disabled:opacity-40 aria-expanded:bg-shell3"
+    >
+      {icon}
+      <span className="max-w-full truncate text-t12 leading-tight max-[389px]:text-[calc(11px*var(--fs))] max-[389px]:tracking-tight">{label}</span>
+    </button>
+  );
+}
+
+/** Hàng «Thôi / Áp dụng» của các chế độ chỉnh ảnh trên màn hẹp. */
+function DoneRow({
+  cancel,
+  apply,
+  onCancel,
+  onApply,
+  applyDisabled,
+}: {
+  cancel: string;
+  apply: string;
+  onCancel: () => void;
+  onApply: () => void;
+  applyDisabled: boolean;
+}) {
+  return (
+    <div className="mt-2.5 flex gap-2">
+      <button type="button" onClick={onCancel} className="btn btn-quiet min-h-11 flex-none px-5">
+        {cancel}
+      </button>
+      <button type="button" onClick={onApply} disabled={applyDisabled} className="btn btn-ink min-h-11 flex-1">
+        <Check size={17} weight="bold" aria-hidden />
+        {apply}
+      </button>
+    </div>
   );
 }
 
@@ -251,6 +312,9 @@ export default function SheetViewer({
   hasRows,
   onOpenTable,
   preload,
+  place,
+  onStep,
+  onEditing,
 }: {
   wsId: string;
   sheet: Sheet | null;
@@ -294,8 +358,14 @@ export default function SheetViewer({
   onOpenTable?: () => void;
   /** Hai mặt liền kề (trước/sau) — tải sẵn ảnh đầy đủ để đổi mặt không phải chờ. */
   preload?: Sheet[];
+  /** Màn hẹp không thấy cột trang: ghi «mặt thứ mấy» và cho lật tới lui ngay ở khung ảnh. */
+  place?: { n: number; total: number };
+  onStep?: (dir: 1 | -1) => void;
+  /** Đang ở chế độ cắt / nắn / tinh chỉnh hay không. */
+  onEditing?: (on: boolean) => void;
 }) {
   const { t } = useT();
+  const narrow = useNarrow();
 
   const [zoom, setZoom] = useState(1);
   const [fine, setFine] = useState(0);
@@ -660,6 +730,22 @@ export default function SheetViewer({
     setPanning(false);
   }, [sheet?.id]);
 
+  /* Ảnh vừa đổi HÌNH (xoay, cắt, nắn, trả về bản gốc): độ phóng và độ dời cũ tính theo tấm ảnh trước. Giữ lại thì tấm mới
+     nằm lệch hẳn ra ngoài khung và khung trông trống trơn cho tới khi bấm «vừa khung» (báo cáo dùng thử 30/12/2026). */
+  const shape = `${sheet?.id}|${sheet?.width}x${sheet?.height}|${sheet?.rotation}`;
+  useEffect(() => {
+    setGlide(false);
+    setView({ zoom: 1, x: 0, y: 0 });
+    setFit(null);
+  }, [shape, setView]);
+
+  const inTool = cropping || warping || adjust;
+  useEffect(() => {
+    onEditing?.(inTool);
+    return () => onEditing?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inTool]);
+
   // Vào chế độ cắt / nắn thì chuột dành cho khung cắt và tay nắm: bỏ khung rê
   useEffect(() => {
     if (cropping || warping) setHover(null);
@@ -668,9 +754,8 @@ export default function SheetViewer({
   if (!sheet) {
     return (
       <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-        <div className="flex w-full max-w-[440px] flex-col items-center gap-3 rounded-md border border-dashed border-shellrule px-6 py-10">
-          <ImageIcon size={32} className="text-shellink2" />
-          <p className="text-t16 font-bold leading-normal text-shellink">{t.viewerEmpty}</p>
+        <div className="flex w-full max-w-[440px] flex-col items-center gap-2 px-6 py-10">
+          <p className="font-disp text-t20 font-semibold leading-normal text-shellink">{t.viewerEmpty}</p>
           <p className="text-t13 leading-normal text-balance text-shellink2 [word-break:auto-phrase]">{t.viewerEmptyHint}</p>
         </div>
       </div>
@@ -754,6 +839,32 @@ export default function SheetViewer({
     return bandAt(rowBands, fx, fy, sheet.width / sheet.height);
   };
 
+  const startCrop = () => {
+    setCropping(true);
+    setWarping(false);
+    setAdjust(false);    // bảng 補正 che đúng góc có tay nắm
+    vuaKhung();
+    setBox({ left: 0.06, top: 0.06, right: 0.94, bottom: 0.94 });
+  };
+  const endCrop = (apply: boolean) => {
+    if (apply && box) onCrop(box);
+    setCropping(false);
+    setBox(null);
+  };
+  const endWarp = (apply: boolean) => {
+    if (apply) onWarp(quad, mids);
+    setWarping(false);
+  };
+  /** Áp dụng xong thì ĐÓNG bảng tinh chỉnh: để mở thì nó che đúng tấm ảnh vừa đổi, người dùng không thấy kết quả. */
+  const applyAdjust = async () => {
+    const ok = await onAdjust({ fine_deg: fine, brightness: bright / 100, contrast: contrast / 100 });
+    // Xoá lớp xem trước CSS, nếu không hiệu ứng bị áp HAI LẦN
+    if (ok) {
+      clearPreview();
+      setAdjust(false);
+    }
+  };
+
   const startWarp = () => {
     setWarping(true);
     setCropping(false);
@@ -777,6 +888,9 @@ export default function SheetViewer({
     </>
   );
 
+  /** Ảnh vẫn là bản gốc: không có gì để trả về. */
+  const untouched = sheet.rotation === 0 && !sheet.cropped && !sheet.adjusted && !sheet.warped;
+
   const autoLabel =
     sheet.auto && (sheet.auto.rotate !== 0 || sheet.auto.cropped)
       ? [
@@ -791,7 +905,28 @@ export default function SheetViewer({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
+      {/* ── Màn hẹp: đang xem mặt nào + lật tới lui. Công cụ nằm dưới ảnh, trong tầm ngón cái, có chữ đọc được ── */}
+      {narrow && (
+        <div className="flex h-12 flex-none items-center gap-1 border-b border-shellrule bg-shell px-1.5">
+          <button type="button" onClick={() => onStep?.(-1)} disabled={!place || place.n <= 1 || editing} aria-label={t.pagePrev} className="btn btn-ghost btn-icon h-11 w-11 flex-none">
+            <CaretLeft size={20} aria-hidden />
+          </button>
+          <p className="min-w-0 flex-1 text-center leading-tight">
+            <span className="block truncate text-t14 font-bold text-shellink">{sheet.name}</span>
+            {place && (
+              <span className="tnum block truncate text-t12 text-shellink2">
+                {place.n}/{place.total}
+                {autoLabel && ` · ${autoLabel}`}
+              </span>
+            )}
+          </p>
+          <button type="button" onClick={() => onStep?.(1)} disabled={!place || place.n >= place.total || editing} aria-label={t.pageNext} className="btn btn-ghost btn-icon h-11 w-11 flex-none">
+            <CaretRight size={20} aria-hidden />
+          </button>
+        </div>
+      )}
       {/* ── Thanh công cụ: MỘT hàng cao cố định, không bao giờ xuống dòng ── */}
+      {!narrow && (
       <div className="@container flex h-11 flex-none items-center gap-0.5 border-b border-shellrule px-2">
         <Tool onClick={() => onRotate(-90)} disabled={busy} title={t.rotateLeft} className={yields}
           icon={<ArrowCounterClockwise size={16} />}
@@ -803,13 +938,7 @@ export default function SheetViewer({
 
         {!cropping ? (
           <Tool
-            onClick={() => {
-              setCropping(true);
-              setWarping(false);
-              setAdjust(false);    // bảng 補正 che đúng góc có tay nắm
-              vuaKhung();
-              setBox({ left: 0.06, top: 0.06, right: 0.94, bottom: 0.94 });
-            }}
+            onClick={startCrop}
             disabled={busy}
             title={t.crop}
             icon={<Crop size={16} />}
@@ -819,12 +948,8 @@ export default function SheetViewer({
         ) : (
           <>
             <Tool
-              tone="primary"
-              onClick={() => {
-                if (box) onCrop(box);
-                setCropping(false);
-                setBox(null);
-              }}
+              tone="ink"
+              onClick={() => endCrop(true)}
               disabled={busy}
               title={t.cropApply}
               textAt=""
@@ -835,10 +960,7 @@ export default function SheetViewer({
             </Tool>
             <Tool
               tone="quiet"
-              onClick={() => {
-                setCropping(false);
-                setBox(null);
-              }}
+              onClick={() => endCrop(false)}
               title={t.cancel}
               className="px-2"
             >
@@ -861,11 +983,8 @@ export default function SheetViewer({
         ) : (
           <>
             <Tool
-              tone="primary"
-              onClick={() => {
-                onWarp(quad, mids);
-                setWarping(false);
-              }}
+              tone="ink"
+              onClick={() => endWarp(true)}
               disabled={busy}
               title={t.warpApply}
               textAt=""
@@ -874,7 +993,7 @@ export default function SheetViewer({
             >
               {t.warpApply}
             </Tool>
-            <Tool tone="quiet" onClick={() => setWarping(false)} title={t.cancel} className="px-2">
+            <Tool tone="quiet" onClick={() => endWarp(false)} title={t.cancel} className="px-2">
               {t.cancel}
             </Tool>
           </>
@@ -954,13 +1073,7 @@ export default function SheetViewer({
                     onReset();
                     setMenu(false);
                   }}
-                  disabled={
-                    busy ||
-                    (sheet.rotation === 0 &&
-                      !sheet.cropped &&
-                      !sheet.adjusted &&
-                      !sheet.warped)
-                  }
+                  disabled={busy || untouched}
                   icon={<ImageIcon size={16} />}
                 >
                   {t.resetImage}
@@ -997,10 +1110,11 @@ export default function SheetViewer({
           {scanning ? t.scanning : t.scanThisPage}
         </Tool>
       </div>
+      )}
 
       {/* Bảng 補正 nổi trên khung ảnh, không phải hộp thoại: phải nhìn được ảnh đổi theo thanh trượt, và kéo ảnh được.
           Đóng lại mà còn bản xem thử thì nút 補正 vẫn sáng để không quên. */}
-      {adjust && (
+      {adjust && !narrow && (
         <div
           role="group"
           aria-label={t.adjustPanel}
@@ -1021,18 +1135,10 @@ export default function SheetViewer({
               <>
                 <button
                   type="button"
-                  onClick={async () => {
-                    const ok = await onAdjust({
-                      fine_deg: fine,
-                      brightness: bright / 100,
-                      contrast: contrast / 100,
-                    });
-                    // Xoá lớp xem trước CSS, nếu không hiệu ứng bị áp HAI LẦN
-                    if (ok) clearPreview();
-                  }}
+                  onClick={() => void applyAdjust()}
                   disabled={busy}
                   title={t.applyAdjust}
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-ink btn-sm"
                 >
                   {t.applyAdjust}
                 </button>
@@ -1056,7 +1162,7 @@ export default function SheetViewer({
           <b className="font-bold">{t.staleTitle}</b>
           <span>{t.staleMsg}</span>
           <span className="flex-1" />
-          <button type="button" onClick={onScanThis} disabled={scanning} title={t.scanThisPage} className="btn btn-primary btn-sm">
+          <button type="button" onClick={onScanThis} disabled={scanning} title={t.scanThisPage} className="btn btn-ink btn-sm max-lg:min-h-10">
             {scanning ? t.scanning : t.rescanNow}
           </button>
         </div>
@@ -1170,50 +1276,19 @@ export default function SheetViewer({
           cropping || warping ? "" : panning ? "cursor-grabbing" : hover != null ? "cursor-pointer" : "cursor-grab"
         }`}
       >
-        {/* Thanh phóng to nổi ở mép ảnh, không nằm trong thanh công cụ nữa:
-            3 nút này chiếm chỗ của những nút quan trọng hơn, mà đặt cạnh ảnh
-            thì còn đúng chỗ tay đang thao tác hơn.
-
-            XẾP DỌC chứ không xếp ngang: ảnh chưa cắt thì phủ kín khung, thanh
-            nằm ngang che mất một vệt dài ở đáy — đúng chỗ hay có dòng cuối và
-            góc dưới của trang sổ. Dựng dọc sát mép phải thì chỉ che một cột hẹp.
-
-            Và ẩn hẳn khi đang CẮT hoặc NẮN PHỐI CẢNH: hai chế độ đó có tay nắm
-            ở bốn góc, mà thanh này nằm đúng chỗ tay nắm góc dưới-phải. Lúc ấy
-            ảnh cũng đã được kéo vừa khung sẵn (`vuaKhung`) nên không cần zoom. */}
-        <div
-          data-nopick
-          className={`absolute bottom-2 right-2 z-10 flex-col items-center rounded-md bg-shell2 py-0.5 shadow-ply ${
-            cropping || warping ? "hidden" : "flex"
-          }`}
-        >
-          {/* Phóng to ở TRÊN, thu nhỏ ở DƯỚI — cùng chiều với trục dọc. */}
-          <Tool
-            onClick={() => zoomStep(0.2)}
-            title={t.zoomIn}
-            icon={<MagnifyingGlassPlus size={16} />}
-          />
-          <span className="tnum px-1 py-0.5 text-t12 leading-none text-shellink2">
-            {Math.round(zoom * 100)}%
-          </span>
-          <Tool
-            onClick={() => zoomStep(-0.2)}
-            title={t.zoomOut}
-            icon={<MagnifyingGlassMinus size={16} />}
-          />
-          <Tool onClick={vuaKhung} title={t.fitFrame} icon={<CornersOut size={16} />} />
-          <Tool
-            onClick={toggleMark}
-            title={showMark ? t.rowMarkHide : t.rowMarkShow}
-            icon={showMark ? <Eye size={16} /> : <EyeSlash size={16} />}
-          />
-          <Tool
-            onClick={toggleLoupe}
-            title={t.loupeToggle}
-            pressed={showLoupe}
-            icon={<Rows size={16} weight={showLoupe ? "fill" : "regular"} />}
-          />
-        </div>
+        {/* Màn hẹp: chụm hai ngón / chạm đúp để phóng, nên không cần cột nút che ảnh. Đang phóng thì có lối về vừa khung. */}
+        {narrow && !editing && (zoom > 1.02 || zoom < 0.98) && (
+          <button
+            type="button"
+            data-nopick
+            onClick={vuaKhung}
+            className="btn btn-quiet absolute bottom-3 right-3 z-10 min-h-11 rounded-full px-4 shadow-lift"
+          >
+            <CornersOut size={17} aria-hidden />
+            <span className="tnum">{Math.round(zoom * 100)}%</span>
+            <span className="sr-only">{t.fitFrame}</span>
+          </button>
+        )}
 
         <div
           ref={imgBox}
@@ -1361,7 +1436,7 @@ export default function SheetViewer({
                 className="scanline absolute inset-x-0 top-0 h-[78%]"
                 style={{
                   background:
-                    "linear-gradient(to bottom, transparent 8%, color-mix(in srgb, var(--accent) 10%, transparent) 12%, rgb(255 255 255 / 0.4) 13.7%, var(--accent) 13.8%, var(--accent) 14%, transparent 14.1%)",
+                    "linear-gradient(to bottom, transparent 8%, color-mix(in srgb, var(--mark) 12%, transparent) 12%, rgb(255 255 255 / 0.4) 13.7%, var(--mark) 13.8%, var(--mark) 14%, transparent 14.1%)",
                 }}
               />
             </div>
@@ -1406,8 +1481,8 @@ export default function SheetViewer({
                       return `${head}Q ${cx * 100} ${cy * 100} ${nxt[0] * 100} ${nxt[1] * 100}`;
                     })
                     .join(" ") + " Z"}
-                  fill="color-mix(in srgb, var(--accent) 12%, transparent)"
-                  stroke="var(--accent)"
+                  fill="color-mix(in srgb, var(--mark) 9%, transparent)"
+                  stroke="var(--mark)"
                   strokeWidth="0.4"
                   vectorEffect="non-scaling-stroke"
                 />
@@ -1498,8 +1573,8 @@ export default function SheetViewer({
                     }
                     className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none border-2 border-white shadow-ply before:absolute before:-inset-1.5 before:content-[''] active:cursor-grabbing max-lg:before:-inset-3 ${
                       laGoc
-                        ? "h-5 w-5 rounded-full bg-accent"
-                        : "h-4 w-4 rounded-sm bg-accent"
+                        ? "h-5 w-5 rounded-full bg-[var(--mark)]"
+                        : "h-4 w-4 rounded-sm bg-[var(--mark)]"
                     }`}
                     style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                   />
@@ -1511,7 +1586,7 @@ export default function SheetViewer({
           {cropping && box && (
             <>
               <div
-                className="pointer-events-none absolute border-2 border-accent"
+                className="pointer-events-none absolute border-2 border-[var(--mark)]"
                 style={{
                   left: `${box.left * 100}%`,
                   top: `${box.top * 100}%`,
@@ -1573,7 +1648,7 @@ export default function SheetViewer({
       )}
 
       {/* Kính lúp dòng đang chọn. Chỗ của nó ỔN ĐỊNH: không phụ thuộc đã chọn dòng hay dải đang tải (RowLoupe giữ chiều cao). */}
-      {showLoupe && hasRows && bandsState !== "unavailable" && !stale && !editing && !adjust && (
+      {showLoupe && hasRows && bandsState !== "unavailable" && !stale && !editing && !adjust && (!narrow || pickedIndex != null) && (
         <RowLoupe
           wsId={wsId}
           sheet={sheet}
@@ -1586,7 +1661,8 @@ export default function SheetViewer({
       )}
 
       {/* Chú thích dưới ảnh. Việc máy đã tự làm lúc nhập ghi ở đây; nút hoàn tác ảnh ở thanh công cụ. */}
-      <div className="flex h-7 flex-none items-center gap-3 px-3 text-t12 text-shellink2">
+      {!narrow && (
+      <div className="flex h-9 flex-none items-center gap-3 border-t border-shellrule pl-3 pr-1.5 text-t12 text-shellink2">
         <span className="min-w-0 flex-1 truncate">
           {t.sheetLabel}: <b className="font-bold text-shellink">{sheet.name}</b>
           <span className="tnum ml-2">
@@ -1599,7 +1675,116 @@ export default function SheetViewer({
             {autoLabel}
           </span>
         )}
+        {/* Nút phóng nằm ở đây chứ không nổi trên ảnh: cột nút nổi che đúng góc dưới của trang sổ, chỗ có dòng cuối */}
+        {!editing && (
+        <div className="flex flex-none items-center">
+          <Tool
+            onClick={() => zoomStep(-0.2)}
+            title={t.zoomOut}
+            icon={<MagnifyingGlassMinus size={16} />}
+          />
+          <span className="tnum min-w-[3.2em] text-center text-t12 leading-none text-shellink2">
+            {Math.round(zoom * 100)}%
+          </span>
+          <Tool
+            onClick={() => zoomStep(0.2)}
+            title={t.zoomIn}
+            icon={<MagnifyingGlassPlus size={16} />}
+          />
+          <Tool onClick={vuaKhung} title={t.fitFrame} icon={<CornersOut size={16} />} />
+          <Tool
+            onClick={toggleMark}
+            title={showMark ? t.rowMarkHide : t.rowMarkShow}
+            icon={showMark ? <Eye size={16} /> : <EyeSlash size={16} />}
+          />
+          <Tool
+            onClick={toggleLoupe}
+            title={t.loupeToggle}
+            pressed={showLoupe}
+            icon={<Rows size={16} weight={showLoupe ? "fill" : "regular"} />}
+          />
+        </div>
+        )}
       </div>
+      )}
+
+      {/* ── Màn hẹp: công cụ dưới ảnh ── */}
+      {narrow && adjust && (
+        <div role="group" aria-label={t.adjustPanel} className="flex-none border-t border-shellrule bg-shell2 px-4 pb-2.5 pt-3">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5">{adjustFields}</div>
+          <DoneRow
+            onCancel={() => {
+              clearPreview();
+              setAdjust(false);
+            }}
+            onApply={() => void applyAdjust()}
+            applyDisabled={busy || !dirty}
+            cancel={t.toolCancel}
+            apply={t.toolApply}
+          />
+        </div>
+      )}
+      {narrow && editing && (
+        <div className="flex-none border-t border-shellrule bg-shell2 px-4 pb-2.5">
+          <DoneRow
+            onCancel={() => (cropping ? endCrop(false) : endWarp(false))}
+            onApply={() => (cropping ? endCrop(true) : endWarp(true))}
+            applyDisabled={busy}
+            cancel={t.toolCancel}
+            apply={cropping ? t.cropApply : t.warpApply}
+          />
+        </div>
+      )}
+      {narrow && !editing && !adjust && (
+        <div role="toolbar" aria-label={t.paneImage} className="relative grid flex-none grid-cols-6 border-t border-shellrule bg-shell2">
+          <PhoneTool label={t.toolRotL} title={t.rotateLeft} onClick={() => onRotate(-90)} disabled={busy} icon={<ArrowCounterClockwise size={21} aria-hidden />} />
+          <PhoneTool label={t.toolRotR} title={t.rotateRight} onClick={() => onRotate(90)} disabled={busy} icon={<ArrowClockwise size={21} aria-hidden />} />
+          <PhoneTool label={t.toolCrop} title={t.crop} onClick={startCrop} disabled={busy} icon={<Crop size={21} aria-hidden />} />
+          <PhoneTool label={t.toolWarp} title={t.warp} onClick={startWarp} disabled={busy} icon={<Perspective size={21} aria-hidden />} />
+          <PhoneTool label={t.toolAdjust} title={t.adjustPanel} onClick={() => setAdjust(true)} disabled={busy} icon={<SlidersHorizontal size={21} aria-hidden />} />
+          <PhoneTool label={t.toolMore} title={t.moreTools} onClick={() => setMenu((m) => !m)} expanded={menu} icon={<DotsThree size={21} weight="bold" aria-hidden />} />
+          {menu && (
+            <>
+              <button type="button" className="fixed inset-0 z-20 cursor-default" onClick={() => setMenu(false)} aria-label={t.cancel} />
+              <div className="absolute bottom-full right-2 z-30 mb-2 min-w-[240px] rounded-md bg-shell2 py-1.5 shadow-lift">
+                {(
+                  [
+                    { key: "scan", text: t.scanThisPage, icon: <Scan size={18} />, off: scanning || busy, run: onScanThis },
+                    { key: "undo", text: t.undo, icon: <ArrowUUpLeft size={18} />, off: busy || !sheet.undo, run: () => (clearPreview(), onUndo()) },
+                    { key: "flip", text: t.flip180, icon: <ArrowsClockwise size={18} />, off: busy, run: () => onRotate(180) },
+                    { key: "reset", text: t.resetImage, icon: <ImageIcon size={18} />, off: busy || untouched, run: () => (clearPreview(), onReset()) },
+                    { key: "mark", text: showMark ? t.rowMarkHide : t.rowMarkShow, icon: showMark ? <EyeSlash size={18} /> : <Eye size={18} />, off: !hasRows, run: toggleMark },
+                  ] as const
+                ).map((m) => (
+                  <MenuItem
+                    key={m.key}
+                    icon={m.icon}
+                    disabled={m.off}
+                    onClick={() => {
+                      m.run();
+                      setMenu(false);
+                    }}
+                  >
+                    {m.text}
+                  </MenuItem>
+                ))}
+                <span className="my-1 block h-px bg-shellrule" />
+                <MenuItem
+                  icon={<Trash size={18} />}
+                  danger
+                  disabled={busy}
+                  onClick={() => {
+                    onDelete();
+                    setMenu(false);
+                  }}
+                >
+                  {t.deleteSheet}
+                </MenuItem>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

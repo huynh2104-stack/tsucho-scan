@@ -42,13 +42,15 @@ export default function TrialBar() {
   return (
     <div
       data-testid="trial-bar"
-      className="flex flex-none flex-wrap items-center justify-center gap-x-3 gap-y-0.5 border-b border-rule bg-card2 px-4 py-1.5 text-t13 leading-[1.5] text-ink2"
+      className="flex flex-none items-center justify-between gap-x-4 border-b border-rule bg-page px-4 py-1 text-t12 leading-[1.6] text-ink2 max-sm:px-3 sm:justify-end max-lg:in-data-[pane=result]:hidden"
     >
-      <span>
+      {/* Điện thoại: một dòng. Hạn tự xoá vẫn đọc được ở ⚙ → «Dữ liệu sổ» và ở trang đăng nhập */}
+      <span className="min-w-0 truncate sm:hidden">{conLai == null ? t.trialHead : t.trialBarShort(conLai)}</span>
+      <span className="max-sm:hidden">
         {conLai == null ? t.trialHead : t.trialBarText(conLai)}
         {user.ephemeral && ` ・ ${t.trialBarKeep(days)}`}
       </span>
-      <Link href="/login/?tab=register" className="font-bold text-accent underline hover:text-accenthover">
+      <Link href="/login/?tab=register" className="flex-none font-bold text-ink underline underline-offset-2 max-lg:-my-1 max-lg:py-2">
         {t.trialBarUp}
       </Link>
     </div>

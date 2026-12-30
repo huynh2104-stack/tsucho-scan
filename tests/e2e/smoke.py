@@ -863,7 +863,7 @@ def step_sheet_links(pg, base: str, ctx: dict) -> str:
     badge.click()
     wait_until(lambda: pg.get_by_role("button", name=re.compile("Gộp danh sách")).get_attribute("aria-pressed") == "true",
                "bấm chip thì sang dạng danh sách")
-    pg.get_by_role("button", name=re.compile("Trang hiện tại")).click()
+    pg.get_by_role("button", name=re.compile("^Trang này$")).click()
 
     # 4. 「Không phải lỗi」: hết chip, sống qua F5, bỏ xác nhận được
     strip().get_by_role("button", name="Không phải lỗi").click()

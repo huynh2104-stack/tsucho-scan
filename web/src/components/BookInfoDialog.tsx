@@ -59,7 +59,7 @@ export default function BookInfoDialog({
         className="flex min-h-0 flex-1 flex-col"
       >
         <div className="dlg-head">
-          <h2 id="bi-title" className="text-t16 font-bold">
+          <h2 id="bi-title" className="font-disp text-t18 font-semibold">
             {t.bookInfoTitle}
           </h2>
         </div>
@@ -106,7 +106,7 @@ export default function BookInfoDialog({
           <button type="button" onClick={onCancel} className="btn btn-quiet">
             {t.cancel}
           </button>
-          <button type="submit" data-testid="bookinfo-save" className="btn btn-primary">
+          <button type="submit" data-testid="bookinfo-save" className="btn btn-ink">
             {t.biSave}
           </button>
         </div>

@@ -40,7 +40,7 @@ export default function Toast({ toast, onClose }: { toast: ToastData | null; onC
       data-testid="toast"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="fixed bottom-16 left-1/2 z-[65] flex w-max max-w-[min(92vw,640px)] -translate-x-1/2 animate-[sheetIn_160ms_cubic-bezier(0.16,1,0.3,1)_both] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-card py-2 pl-4 pr-2 text-t14 shadow-lift motion-reduce:animate-none lg:bottom-10"
+      className="fixed bottom-[calc(136px+env(safe-area-inset-bottom))] left-1/2 z-[65] flex w-max max-w-[min(92vw,640px)] -translate-x-1/2 animate-[sheetIn_160ms_cubic-bezier(0.16,1,0.3,1)_both] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-card py-2 pl-4 pr-2 text-t14 shadow-lift motion-reduce:animate-none lg:bottom-10"
     >
       <span className="min-w-0 flex-1 break-words">{toast.text}</span>
       {toast.actions?.map((a) => (
@@ -51,7 +51,7 @@ export default function Toast({ toast, onClose }: { toast: ToastData | null; onC
             a.onClick();
             onClose();
           }}
-          className="btn btn-quiet btn-sm flex-none"
+          className="btn btn-quiet btn-sm flex-none max-lg:min-h-10"
         >
           {a.label}
         </button>

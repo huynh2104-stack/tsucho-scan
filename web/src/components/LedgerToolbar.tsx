@@ -23,6 +23,7 @@ import {
   Warning,
 } from "@/components/ui/icons";
 import { useT } from "@/lib/i18n";
+import { useNarrow } from "@/lib/media";
 
 export default function LedgerToolbar({
   undoCount,
@@ -61,11 +62,14 @@ export default function LedgerToolbar({
   tagCount: number;
 }) {
   const { t } = useT();
+  // Màn hẹp: «soát» và «xuất» đã là nút lớn ở thanh việc kế tiếp dưới đáy, đây chỉ giữ số đếm, hoàn tác và một nút xuất nhỏ
+  const narrow = useNarrow();
   return (
-    <div className="@container flex h-11 flex-none items-center gap-1.5 overflow-hidden border-b border-rule2 bg-card px-3">
+    <div className="@container flex h-11 flex-none items-center gap-1.5 overflow-hidden border-b border-rule2 bg-card px-3 text-t14">
       <span className={`tag tnum flex-none ${tagCount > 0 ? "tag-warn" : "tag-ok"}`}>
         {tagCount > 0 ? t.badLeft(tagCount) : t.allChecked}
       </span>
+      {!narrow && (
       <button
         onClick={onNextBad}
         disabled={badCount === 0}
@@ -77,7 +81,8 @@ export default function LedgerToolbar({
         <ArrowRight size={14} className="hidden @max-[560px]:block" />
         <kbd className="@max-[560px]:hidden">n</kbd>
       </button>
-      {totalNeed > 0 && !quickOpen && (
+      )}
+      {totalNeed > 0 && !quickOpen && !narrow && (
         <button
           data-testid="quick-start"
           onClick={onQuick}
@@ -128,13 +133,13 @@ export default function LedgerToolbar({
         )}
       </div>
 
-      <span aria-hidden className="mx-0.5 h-4 w-px flex-none bg-rule" />
+      <span aria-hidden className="mx-0.5 h-4 w-px flex-none bg-rule max-lg:hidden" />
       <button
         onClick={onUndo}
         disabled={undoCount === 0}
         title={`${t.undoEditLabel} (Ctrl+Z)`}
         aria-label={t.undoEditLabel}
-        className="btn btn-ghost btn-sm btn-icon flex-none"
+        className="btn btn-ghost btn-sm btn-icon flex-none max-lg:!h-11 max-lg:!w-11"
       >
         <ArrowUUpLeft size={16} />
       </button>
@@ -143,7 +148,7 @@ export default function LedgerToolbar({
         disabled={redoCount === 0}
         title={`${t.redoEditLabel} (Ctrl+Y)`}
         aria-label={t.redoEditLabel}
-        className="btn btn-ghost btn-sm btn-icon flex-none"
+        className="btn btn-ghost btn-sm btn-icon flex-none max-lg:!h-11 max-lg:!w-11"
       >
         <ArrowUUpRight size={16} />
       </button>
@@ -153,10 +158,11 @@ export default function LedgerToolbar({
         onClick={onExport}
         disabled={exportDisabled}
         aria-label={t.exportBtn}
-        className={`btn ${totalNeed === 0 ? "btn-primary" : "btn-quiet"} ml-1 flex-none text-[length:calc(13.5px*var(--fs))]`}
+        className={`btn ${totalNeed === 0 && !narrow ? "btn-primary" : "btn-quiet"} ml-1 flex-none max-lg:min-h-10 text-[length:calc(13.5px*var(--fs))]`}
       >
         <DownloadSimple size={16} />
-        <span className="@max-[560px]:hidden">{t.exportBtn}</span>
+        {/* Ngưỡng theo em: chọn cỡ chữ lớn thì nhãn nhường chỗ sớm hơn, thay vì bị cắt mép */}
+        <span className="@max-[24.3em]:hidden">{t.exportBtn}</span>
       </button>
     </div>
   );

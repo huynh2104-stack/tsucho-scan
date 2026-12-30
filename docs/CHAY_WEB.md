@@ -1,7 +1,14 @@
 # Chạy web app (giai đoạn 2)
 
-Cần **2 cửa sổ lệnh chạy song song**: backend và frontend. Đóng cửa sổ nào là
-phần đó tắt.
+App gồm hai phần: máy chủ API (cổng 8000) và trang web (cổng 3000). **Một lệnh bật cả hai**, phần nào tắt
+giữa chừng thì tự bật lại:
+
+```bash
+node tools/chay-thu.mjs
+```
+
+Rồi mở **http://localhost:3000**. Trong ứng dụng Claude chỉ cần `preview_start` tên `web` (đừng bật thêm `api`:
+cổng 8000 đã có người dùng). Muốn chạy riêng từng phần thì theo cách hai cửa sổ lệnh bên dưới.
 
 ---
 
@@ -47,7 +54,7 @@ Dừng: bấm `Ctrl + C` ở từng cửa sổ.
 
 | Hiện tượng | Nguyên nhân thường gặp |
 |---|---|
-| Trang trắng, console báo `Failed to fetch` | Backend chưa chạy. Kiểm tra http://localhost:8000/api/health phải trả `{"ok":true}` |
+| Báo「Không kết nối được tới máy chủ」(`Failed to fetch` trong console) | Backend chưa chạy. Kiểm tra http://localhost:8000/api/health phải trả `{"ok":true}` |
 | `CORS policy` trong console | Frontend đang chạy ở cổng khác 3000 → sửa `allow_origins` trong `api/main.py` |
 | `Chưa có GEMINI_API_KEY` | Thiếu `.env` ở thư mục gốc (không phải trong `web/`) |
 | Báo「Dịch vụ đọc sổ đang tạm ngưng」 | Tài khoản Gemini hết tiền trả trước, hết hạn mức ngày, hoặc sai khoá. Lý do cụ thể: `GET /api/jobs/<id>` → `error` |

@@ -45,7 +45,9 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { TRIAL_KEY, safeNext } from "@/lib/authnext";
+import { plainError } from "@/lib/neterr";
 import { useT } from "@/lib/i18n";
+import { PRIVACY_URL, TERMS_URL } from "@/lib/links";
 
 const TRANG_GIOI_THIEU = "https://tsucho-scan.com/";
 
@@ -74,15 +76,15 @@ function Showcase() {
   const { t } = useT();
 
   return (
-    <section className="on-ink thin-scroll hidden min-h-0 flex-col overflow-y-auto bg-shell px-10 py-8 text-shellink lg:flex xl:px-14 xl:py-10">
+    <section className="thin-scroll hidden min-h-0 flex-col overflow-y-auto bg-page px-10 py-8 lg:flex xl:px-14 xl:py-10">
       <div className="flex flex-none items-center gap-2.5">
         <BrandMark size={28} />
-        <span className="text-t16 font-bold">{t.appName}</span>
+        <span className="font-disp text-t20 font-semibold">{t.appName}</span>
       </div>
 
       <div className="my-auto w-full max-w-[820px] py-8 2xl:max-w-[960px]">
-        <h2 className="text-t28 font-bold leading-[1.4] xl:text-t36">{t.loginHead}</h2>
-        <p className="mt-3 max-w-[50ch] text-t15 leading-[1.8] text-shellink2">{t.loginSub}</p>
+        <h2 className="font-disp text-t28 font-semibold leading-[1.45] [text-wrap:balance] [word-break:auto-phrase] xl:text-t36">{t.loginHead}</h2>
+        <p className="mt-3 max-w-[50ch] text-t15 leading-[1.8] text-ink2">{t.loginSub}</p>
 
         <figure className="mt-8">
           <div className="relative w-[90%] overflow-hidden rounded-[3px] shadow-lift">
@@ -142,15 +144,13 @@ function Showcase() {
             </table>
           </div>
 
-          <figcaption className="ml-auto mt-3 w-[94%] text-t12 leading-[1.6] text-shellink2">{t.loginCaption}</figcaption>
+          <figcaption className="ml-auto mt-3 w-[94%] text-t12 leading-[1.6] text-ink2">{t.loginCaption}</figcaption>
         </figure>
       </div>
     </section>
   );
 }
 
-const PRIVACY_URL = "https://tsucho-scan.com/privacy";
-const TERMS_URL = "https://tsucho-scan.com/terms";
 const ERR_MARK = "mt-4 flex items-start gap-2 rounded-[3px] bg-warnbg px-3 py-2 text-t13 leading-[1.6] text-warnink";
 const LABEL = "block text-t13 font-bold text-ink2";
 const INPUT = "field mt-1.5 min-h-[calc(42px*var(--fs))] text-t15 max-sm:text-t16";
@@ -369,7 +369,7 @@ function LoginInner() {
     // 401 chỉ có một nghĩa: sai email/mật khẩu (server cố ý không nói rõ cái nào). Ở khung お試し thì
     // tên lạ đã tự tạo tài khoản nên 401 chắc chắn là: ID đã có người dùng + sai mật khẩu.
     if (e instanceof Unauthorized) return trialBox ? t.authOpenBadLogin : t.authBadLogin;
-    return e instanceof Error ? e.message : String(e);
+    return plainError(e, t.errOffline);
   }
 
   const errCode = err instanceof ApiError ? err.code : undefined;
@@ -396,24 +396,28 @@ function LoginInner() {
       <Showcase />
 
       {/* Màn hẹp: phần trưng bày thu lại thành một dải mực, ô nhập đứng đầu trang */}
-      <header className="on-ink flex h-12 flex-none items-center justify-between bg-shell pl-4 pr-1 text-shellink lg:hidden">
+      <header className="flex h-[52px] flex-none items-center justify-between border-b border-rule bg-page pl-4 pr-1.5 lg:hidden">
         <span className="flex items-center gap-2">
-          <BrandMark size={24} />
-          <span className="text-t15 font-bold">{t.appName}</span>
+          <BrandMark size={26} />
+          <span className="font-disp text-t18 font-semibold">{t.appName}</span>
         </span>
-        <LangMenu className="max-sm:h-10 max-sm:w-10 max-sm:px-0" />
+        <LangMenu className="max-sm:h-11" />
       </header>
 
-      <div className="thin-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-page">
+      <div className="thin-scroll relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-page lg:border-l lg:border-rule lg:bg-card">
         <div className="absolute right-4 top-3 hidden lg:block">
           <LangMenu />
         </div>
 
-        <div className="m-auto w-full max-w-[484px] px-4 py-6 sm:py-10 lg:pt-14">
-          <div className="overflow-hidden rounded-[3px] bg-card shadow-ply">
+        {/* Điện thoại: người vừa từ trang giới thiệu sang muốn XEM THỬ trước, nên khung dùng thử đứng trên, đăng nhập ở dưới */}
+        <div className="m-auto flex w-full max-w-[484px] flex-col px-4 py-6 sm:py-10 lg:pt-14">
+          {mode !== "sent" && (
+            <p className="mb-5 font-disp text-t24 font-semibold leading-[1.45] [text-wrap:balance] [word-break:auto-phrase] lg:hidden">{t.loginHead}</p>
+          )}
+          <div className="overflow-hidden rounded-[3px] bg-card shadow-ply max-lg:order-2 lg:shadow-none">
             {mode === "sent" ? (
               <div className="px-6 pb-6 pt-5" data-testid="register-sent">
-                <h1 className="flex items-center gap-2 text-t22 font-bold">
+                <h1 className="flex items-center gap-2 font-disp text-t22 font-semibold">
                   <CheckCircle size={24} aria-hidden className="flex-none text-accent" />
                   {t.authSentHead}
                 </h1>
@@ -578,7 +582,7 @@ function LoginInner() {
                   <button
                     type="submit"
                     disabled={busy || (mode === "up" && (!methodsDone || capBlock))}
-                    className="btn btn-primary btn-lg mt-5 w-full"
+                    className="btn btn-ink btn-lg mt-5 w-full max-lg:min-h-12"
                   >
                     {busy && <CircleNotch size={18} aria-hidden className="animate-spin motion-reduce:animate-none" />}
                     {busy ? t.authWorking : mode === "up" ? t.signUp : t.signIn}
@@ -606,8 +610,8 @@ function LoginInner() {
 
           {/* Cửa cho khách xem sản phẩm: khung riêng, nền giấy nhạt, viền mảnh. KHÔNG giấu. */}
           {showTrial && user?.kind !== "trial" && (
-            <section data-testid="trial-box" className="mt-5 rounded-[3px] border border-rule bg-card2 px-6 pb-5 pt-4">
-              <h2 className="text-t16 font-bold">{t.trialHead}</h2>
+            <section data-testid="trial-box" className="rounded-[3px] bg-card px-6 pb-5 pt-4 shadow-ply max-lg:order-1 max-lg:mb-5 lg:mt-3 lg:border lg:border-rule lg:bg-page lg:shadow-none">
+              <h2 className="font-disp text-t18 font-semibold">{t.trialHead}</h2>
               <p className="mt-1 text-t13 leading-[1.7] text-ink2">{t.trialNote(trialLimit, keepDays)}</p>
               {!saved && siteKey && <Turnstile siteKey={siteKey} onToken={setTCap} resetKey={tCapKey} />}
               {tErr !== null && !oldOpen && (
@@ -621,7 +625,7 @@ function LoginInner() {
                 data-testid="trial-onetap"
                 disabled={tBusy || (!saved && !methodsDone) || tCapBlock}
                 onClick={() => void motCham()}
-                className="btn btn-primary btn-lg mt-4 w-full"
+                className="btn btn-primary btn-lg mt-4 w-full max-lg:min-h-12"
               >
                 {tBusy && <CircleNotch size={18} aria-hidden className="animate-spin motion-reduce:animate-none" />}
                 {tBusy ? t.authWorking : saved ? t.trialContinue : t.trialOneTap}
@@ -698,7 +702,7 @@ function LoginInner() {
 
           {/* Tài khoản dùng chung (nếu máy chủ còn khai báo) */}
           {coDemo && (
-            <section className="mt-6">
+            <section className="mt-6 max-lg:order-3">
               <h2 className="text-t15 font-bold">{t.demoHead}</h2>
               <ul className="mt-2.5 divide-y divide-rule2 overflow-hidden rounded-[3px] bg-card shadow-ply">
                 {demo!.accounts.map((tk) => (
@@ -733,8 +737,8 @@ function LoginInner() {
             </section>
           )}
 
-          <p className="mt-4 text-t12 leading-[1.7] text-ink3">{t.authPrivacy}</p>
-          <a href={TRANG_GIOI_THIEU} className="mt-2.5 inline-block text-t13 text-accent underline hover:text-accenthover">
+          <p className="mt-4 text-t12 leading-[1.7] text-ink3 max-lg:order-4">{t.authPrivacy}</p>
+          <a href={TRANG_GIOI_THIEU} className="mt-2.5 inline-flex items-center self-start text-t13 text-accent underline hover:text-accenthover max-lg:order-5 max-lg:min-h-11">
             {t.authBackHome}
           </a>
         </div>
