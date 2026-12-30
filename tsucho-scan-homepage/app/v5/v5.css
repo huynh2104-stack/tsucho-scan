@@ -1533,10 +1533,10 @@ html:has(.sc-lb[open]) {
   color: var(--sumi-3);
   font-size: 11px;
 }
-/* Màu tiêu đề lấy đúng từ export.py (2F5B7C) */
+/* Đỏ của ứng dụng, theo ý chủ dự án. File Excel thật vẫn dùng 2F5B7C (export.py) */
 .v5 .sheet-row.is-head > span:not(.sheet-n) {
-  background: #2f5b7c;
-  color: #f5f8fa;
+  background: var(--shu);
+  color: #fff8f3;
   font-weight: 700;
 }
 .v5 .sheet-row.is-level > span:nth-child(2) {
@@ -3728,10 +3728,10 @@ html:has(.sc-lb[open]) {
   left: 55%;
   top: -2.4cqw;
 }
-/* Excel: tiêu đề 残高チェック không bị cắt */
+/* Excel: tiêu đề 区分 và 残高チェック không bị cắt */
 .v5 .sheet-row {
-  grid-template-columns: 30px 86px 30px minmax(150px, 1.6fr) 84px 86px 88px 92px minmax(118px, 1.1fr);
-  min-width: 790px;
+  grid-template-columns: 30px 86px 44px minmax(150px, 1.6fr) 84px 86px 88px 92px minmax(118px, 1.1fr);
+  min-width: 804px;
 }
 .v5 .lm-two + .fq,
 .v5 .pr .fq {
@@ -3749,9 +3749,15 @@ html:has(.sc-lb[open]) {
 }
 @media (max-width: 680px) {
   .v5 .sheet-row {
-    grid-template-columns: 22px 72px 66px 66px 66px 40px;
+    grid-template-columns: 22px 71px 66px 66px 66px 1fr;
     min-width: 0;
     font-size: 10.5px;
+  }
+  /* 残高チェック xuống hai dòng, chỉ ngắt ở giữa 残高 và チェック (dấu ngắt U+200B trong v5-page.tsx) */
+  .v5 .sheet-row.is-head > span:nth-child(8) {
+    white-space: normal;
+    word-break: keep-all;
+    line-height: 1.15;
   }
   .v5 .sheet-row .num {
     font-size: 10.5px;

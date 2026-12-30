@@ -690,7 +690,7 @@ function ExcelBlock() {
   const rows: XRow[] = [
     { n: 6, cells: [s.level, s.levelV, undefined, undefined, undefined, '取引 8行 / 残高検算OK 7行 / 自動修正 1行 / 要確認 1行'], cls: 'is-level' },
     { n: 7, cells: [] },
-    { n: 8, cells: ['年月日', '区分', '摘要', 'お支払金額', 'お預り金額', '差引残高', '残高チェック', '確認メモ'], cls: 'is-head' },
+    { n: 8, cells: ['年月日', '区分', '摘要', 'お支払金額', 'お預り金額', '差引残高', '残高\u200Bチェック', '確認メモ'], cls: 'is-head' },
     { n: 9, cells: ['2025-03-21', 'R', 'サリユスクエアカイヒ', 2750, undefined, 25024, '―'] },
     { n: 10, cells: ['2025-03-21', 'R', '手数料 サリユステーシヨン', 1100, undefined, 23924, 'OK'] },
     { n: 11, cells: ['2025-03-31', 'L', '振込2 カ）ヨンデンコウ', undefined, 58300, 82224, 'OK'] },
