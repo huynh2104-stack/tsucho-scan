@@ -135,7 +135,7 @@ const jp = {
   },
   excel: {
     title: ['書き出したファイルにも、', '検算が残ります。'],
-    lead: 'Excelで開いたときの見た目そのままです。検算の結果も黄色の印も、ファイルの中に入ったまま届きます。',
+    lead: '検算の結果も黄色の印も、Excelファイルの中に入ったまま届きます。',
     points: [
       { t: '残高チェックは生きた数式', d: 'あとで数字を直しても、Excelがその場で検算し直します。' },
       { t: '黄色の印もそのまま', d: '機械が迷ったセルは黄色のまま。そこだけ見れば済みます。' },
@@ -403,7 +403,7 @@ const vn: Copy = {
   },
   excel: {
     title: ['File xuất ra', 'vẫn giữ phép kiểm.'],
-    lead: 'Mở bằng Excel sẽ thấy đúng như thế này. Kết quả kiểm và dấu vàng nằm sẵn trong file.',
+    lead: 'Kết quả kiểm và dấu vàng nằm sẵn trong file Excel.',
     points: [
       { t: 'Cột kiểm là công thức sống', d: 'Sửa số sau này, Excel tự kiểm lại ngay.' },
       { t: 'Dấu vàng vẫn còn', d: 'Ô máy không chắc vẫn vàng. Chỉ cần xem những ô đó.' },
@@ -669,7 +669,7 @@ const en: Copy = {
   },
   excel: {
     title: ['The exported file', 'keeps the check.'],
-    lead: 'This is how it looks when you open it in Excel. The check results and the yellow marks travel inside the file.',
+    lead: 'The check results and the yellow marks travel inside the Excel file.',
     points: [
       { t: 'The check is a live formula', d: 'Edit a number later and Excel re-checks on the spot.' },
       { t: 'Yellow marks stay yellow', d: 'Cells the machine doubted stay yellow. Look only at those.' },
