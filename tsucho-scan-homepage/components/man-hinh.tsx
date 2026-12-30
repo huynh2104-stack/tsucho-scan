@@ -16,8 +16,8 @@ import { EASE_OUT, T_BASE } from '@/lib/motion'
  * Không vẽ thêm giao diện giả nào. Ba dấu chỉ trỏ vào thứ CÓ THẬT trong
  * ảnh; toạ độ tính theo % của ảnh 16:10.
  *
- * Tên pháp nhân trong ảnh là TÊN MẪU do script chụp thay vào (xem
- * tools/chup-anh-man-hinh.py) — dữ liệu phát triển là sổ khách hàng thật.
+ * Ảnh chụp từ sổ mẫu công khai, tên người giao dịch đã che (xem
+ * tools/video/chup-canh.py). KHÔNG chụp từ dữ liệu khách hàng.
  */
 export function ManHinh() {
   const { t } = useI18n()
